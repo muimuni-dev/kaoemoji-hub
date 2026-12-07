@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Kaomoji & Emoji Hub - Creator Edition</title>
+  <!-- PWA / スマホアプリ化用メタタグ -->
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Kaomoji Hub">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link id="pwa-manifest-link" rel="manifest" href="">
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Noto Sans JP, Fredoka) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Noto+Sans+JP:wght@300..700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', 'Fredoka', sans-serif;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .app-viewport {
+      height: 100vh;
+      height: -webkit-fill-available;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 md:bg-gradient-to-tr md:from-slate-950 md:to-indigo-950 text-slate-700 flex items-center justify-center min-h-screen overflow-hidden selection:bg-indigo-100 selection:text-indigo-800">
+
+  <!-- スマホフレームコンテナ -->
+  <div class="w-full md:max-w-[430px] md:h-[880px] md:rounded-[48px] md:shadow-2xl md:border-[10px] md:border-slate-800 bg-indigo-50/40 relative flex flex-col overflow-hidden app-viewport md:aspect-[9/19.5]">
+
+    <!-- スマホ風のインカメラ・ノッチ（PC表示用） -->
+    <div class="hidden md:block absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-slate-800 rounded-b-2xl z-50"></div>
+
+    <!-- アプリ風ヘッダー -->
+    <header class="bg-white border-b border-indigo-50 pt-5 md:pt-7 pb-2.5 px-4 shrink-0 shadow-sm z-40">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="bg-indigo-600 text-white p-1.5 rounded-xl shadow-md flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-base font-black text-indigo-950 leading-none">Kaomoji&Emoji Hub</h1>
+              <span class="text-[9px] font-extrabold text-indigo-600 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded leading-none">Ver.2026.12.07-R2</span>
+            </div>
+            <p class="text-[9px] text-slate-400 font-bold leading-tight mt-0.5" id="app-subtitle">読み込み中...</p>
+          </div>
+        </div>
+        <!-- 登録数＆PWAアプリ化案内ボタン -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openPwaModal()" id="pwa-install-btn" class="flex items-center gap-1 text-[10px] font-extrabold text-white bg-indigo-600 hover:bg-indigo-700 px-2 py-1 rounded-full shadow-2xs leading-none transition-all active:scale-95" title="スマホのホーム画面に追加">
+            <span>📲</span>
+            <span>アプリ化</span>
+          </button>
+          <div class="flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-1 rounded-full border border-slate-200 leading-none">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span><strong class="text-indigo-600" id="db-count">0</strong></span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- メインスクリーンコンテナ -->
+    <div class="flex-grow overflow-hidden relative">
+
+      <!-- ==========================================
+           1. 検索タブ画面 (さがす)
+           ========================================== -->
+      <div id="screen-search" class="absolute inset-0 flex flex-col overflow-hidden transition-opacity duration-200">
+        
+        <!-- 上部固定エリア（検索バー・フィルター・カテゴリ：スクロールしても消えない） -->
+        <div class="shrink-0 bg-indigo-50/90 backdrop-blur-md px-3.5 pt-2.5 pb-2 border-b border-indigo-100/70 flex flex-col gap-2 z-30 shadow-xs">
+          <!-- 検索バー -->
+          <div class="relative w-full">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+            </span>
+            <input 
+              type="text" 
+              id="search-input" 
+              placeholder="「泣く」「ねこ」「自作」「寿司」..." 
+              class="w-full pl-9 pr-9 py-1.5 bg-white hover:bg-slate-100/50 focus:bg-white text-slate-700 placeholder-slate-400 rounded-xl border border-indigo-100 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100/60 transition-all text-xs font-medium leading-tight"
+            >
+            <button id="clear-search" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 hidden">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- フィルターセグメント（高さを詰めたコンパクト設計） -->
+          <div class="bg-white/90 p-0.5 rounded-xl border border-indigo-50 flex">
+            <button onclick="changeType('all')" id="type-all" class="flex-1 text-center py-1 rounded-lg text-[11px] font-bold leading-none transition-all focus:outline-none">すべて</button>
+            <button onclick="changeType('kaomoji')" id="type-kaomoji" class="flex-1 text-center py-1 rounded-lg text-[11px] font-bold leading-none transition-all focus:outline-none">顔文字</button>
+            <button onclick="changeType('emoji')" id="type-emoji" class="flex-1 text-center py-1 rounded-lg text-[11px] font-bold leading-none transition-all focus:outline-none">絵文字</button>
+            <button onclick="changeType('custom')" id="type-custom" class="flex-1 text-center py-1 rounded-lg text-[11px] font-bold leading-none transition-all focus:outline-none">✨自作</button>
+          </div>
+
+          <!-- カテゴリ横スワイプタブ -->
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar" id="category-tabs">
+            <!-- JSで動的に追加 -->
+          </div>
+        </div>
+
+        <!-- グリッドリスト（ここだけが独立してスクロール） -->
+        <div id="search-scroll-container" class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3.5 pt-2.5 pb-4 flex flex-col gap-2">
+          <div class="flex justify-between items-center px-0.5 shrink-0">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none" id="results-title">読み込み中...</span>
+            <span class="text-[10px] font-bold text-indigo-500 bg-indigo-50 px-1.5 py-0.5 rounded leading-none" id="filtered-count">0件</span>
+          </div>
+
+          <div id="kaomoji-grid" class="grid grid-cols-2 gap-2">
+            <!-- JSで動的に挿入 -->
+          </div>
+
+          <!-- 無限スクロール用検知要素 -->
+          <div id="lazy-trigger" class="w-full py-3 flex justify-center items-center gap-1.5 text-xs text-slate-400 font-semibold">
+            <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            もっと読み込む...
+          </div>
+
+          <!-- 検索結果が空の時の表示 -->
+          <div id="empty-state" class="hidden bg-white/70 p-6 rounded-3xl border border-dashed border-slate-200 text-center flex flex-col items-center justify-center gap-1.5 my-auto">
+            <span class="text-2xl">┐(´ー｀)┌</span>
+            <h3 class="text-xs font-bold text-slate-700">見つかりませんでした</h3>
+            <p class="text-[11px] text-slate-400 max-w-[210px] leading-snug">キーワードを変えるか、「つくる」タブで新しく作成してみましょう！</p>
+            <div class="flex gap-2 mt-1.5">
+              <button onclick="resetSearch()" class="text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-lg leading-tight transition-all">リセット</button>
+              <button onclick="switchTab('maker')" class="text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1 rounded-lg leading-tight transition-all">新しくつくる</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==========================================
+           2. 作る (Maker & Creator) タブ画面
+           ========================================== -->
+      <div id="screen-maker" class="absolute inset-0 flex flex-col overflow-hidden transition-opacity duration-200 hidden">
+        
+        <!-- 上部固定エリア（モード切替＋プレビュー＆新規登録カード：スクロールしても消えない） -->
+        <div class="shrink-0 bg-indigo-50/90 backdrop-blur-md px-3.5 pt-2.5 pb-2.5 border-b border-indigo-100/80 flex flex-col gap-2 z-30 shadow-xs">
+          <!-- モード切替タブ -->
+          <div class="bg-white p-0.5 rounded-xl border border-indigo-100 flex shadow-2xs">
+            <button onclick="switchMakerMode('parts')" id="maker-mode-parts" class="flex-1 py-1.5 rounded-lg text-[11px] font-black bg-indigo-600 text-white leading-none transition-all">🛠️ パーツ組立</button>
+            <button onclick="switchMakerMode('combo')" id="maker-mode-combo" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-700 leading-none transition-all">🎨 絵文字ミックス・自由作成</button>
+          </div>
+
+          <!-- プレビュー＆直接編集・保存カード（高さを詰めたコンパクト設計） -->
+          <div class="bg-gradient-to-tr from-indigo-950 to-slate-900 text-white p-3.5 rounded-2xl shadow-md flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm">✨</span>
+                <div>
+                  <h2 class="font-bold text-[11px] leading-none text-white">プレビュー＆直接編集</h2>
+                  <p class="text-[9px] text-indigo-300 leading-tight mt-0.5">タップして直接文字を微調整できます</p>
+                </div>
+              </div>
+              <button onclick="clearMakerInput()" class="text-[10px] font-bold text-indigo-300 hover:text-white bg-indigo-900/80 px-2 py-1 rounded-lg border border-indigo-700/50 leading-none transition-colors">
+                クリア
+              </button>
+            </div>
+
+            <!-- 直接編集可能なプレビューボックス -->
+            <div class="bg-slate-900/85 rounded-xl px-2 py-1.5 border border-indigo-500/30">
+              <input 
+                type="text" 
+                id="custom-char-input" 
+                value="( ^ω^ )"
+                placeholder="顔文字や絵文字を入力..."
+                class="w-full bg-transparent text-xl font-bold tracking-wider text-center py-0.5 text-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-400/50 rounded-lg leading-tight"
+              >
+            </div>
+
+            <!-- アクションボタン（高さを詰めたコンパクトボタン） -->
+            <div class="flex gap-1.5 w-full">
+              <button onclick="copyMakerKaomoji()" class="flex-grow bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-indigo-950 font-extrabold text-[11px] py-1.5 rounded-xl leading-none transition-all flex items-center justify-center gap-1 active:scale-95 shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                </svg>
+                コピー
+              </button>
+              <button onclick="randomizeMaker()" class="bg-indigo-800/80 hover:bg-indigo-700/80 px-3 py-1.5 rounded-xl border border-indigo-700/50 leading-none transition-all flex items-center justify-center gap-1 text-[11px] font-bold active:scale-95" title="ランダム生成">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H18"></path>
+                </svg>
+                <span>ガチャ</span>
+              </button>
+            </div>
+
+            <!-- 新規登録フォーム -->
+            <div class="pt-2 border-t border-indigo-800/60 flex flex-col gap-1.5">
+              <div class="grid grid-cols-5 gap-1.5">
+                <select id="save-category" class="col-span-2 bg-slate-900 border border-indigo-700/60 rounded-lg px-2 py-1 text-[10px] text-white font-bold leading-tight focus:outline-none focus:ring-1 focus:ring-amber-400">
+                  <option value="happy">😆 喜ぶ・顔</option>
+                  <option value="sad">😭 哀しい・泣く</option>
+                  <option value="angry">💢 怒る・感情</option>
+                  <option value="greet">👋 挨拶・動作</option>
+                  <option value="animal">🐱 動物・自然</option>
+                  <option value="surprised">😳 驚く・焦る</option>
+                  <option value="love">❤️ 恋愛・好き</option>
+                  <option value="food">🍟 フード</option>
+                  <option value="object">🎒 道具・記号</option>
+                </select>
+                <input 
+                  type="text" 
+                  id="save-tags" 
+                  placeholder="検索タグ (例: 照れ, わーい)" 
+                  class="col-span-3 bg-slate-900 border border-indigo-700/60 rounded-lg px-2.5 py-1 text-[10px] text-white placeholder-slate-400 leading-tight focus:outline-none focus:ring-1 focus:ring-amber-400"
+                >
+              </div>
+
+              <button onclick="saveNewCreation()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-[11px] py-1.5 rounded-xl leading-none transition-all flex items-center justify-center gap-1 active:scale-95 shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+                </svg>
+                新規顔文字・絵文字として登録する
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 下部スクロールエリア（パーツ選択・絵文字パレット・自作一覧） -->
+        <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3.5 pt-2.5 pb-6 flex flex-col gap-3">
+          <!-- [モードA] パーツ組立パネル -->
+          <div id="panel-maker-parts" class="bg-white p-3.5 rounded-2xl border border-indigo-100 shadow-2xs flex flex-col gap-2">
+            <h3 class="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1 leading-none">
+              <span>🧩</span> パーツを選んで組み立て
+            </h3>
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="flex flex-col gap-0.5">
+                <label class="text-[10px] text-slate-500 font-bold leading-none">輪郭(左)</label>
+                <select id="part-left" onchange="updateMaker()" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-200 text-slate-800 font-mono font-bold leading-tight"></select>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <label class="text-[10px] text-slate-500 font-bold leading-none">輪郭(右)</label>
+                <select id="part-right" onchange="updateMaker()" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-200 text-slate-800 font-mono font-bold leading-tight"></select>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <label class="text-[10px] text-slate-500 font-bold leading-none">左目</label>
+                <select id="part-eye-left" onchange="updateMaker()" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-200 text-slate-800 font-mono font-bold leading-tight"></select>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <label class="text-[10px] text-slate-500 font-bold leading-none">右目</label>
+                <select id="part-eye-right" onchange="updateMaker()" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-200 text-slate-800 font-mono font-bold leading-tight"></select>
+              </div>
+              <div class="col-span-2 flex flex-col gap-0.5">
+                <label class="text-[10px] text-slate-500 font-bold leading-none">口・鼻</label>
+                <select id="part-mouth" onchange="updateMaker()" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-200 text-slate-800 font-mono font-bold leading-tight"></select>
+              </div>
+              <div class="col-span-2 flex flex-col gap-0.5">
+                <label class="text-[10px] text-slate-500 font-bold leading-none">デコレーション・腕</label>
+                <select id="part-hand" onchange="updateMaker()" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-200 text-slate-800 font-mono font-bold leading-tight"></select>
+              </div>
+            </div>
+          </div>
+
+          <!-- [モードB] 絵文字ミックス・デコレーションパレット -->
+          <div id="panel-maker-combo" class="hidden bg-white p-3.5 rounded-2xl border border-indigo-100 shadow-2xs flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1 leading-none">
+                <span>🎨</span> タップして追加・絵文字コンボ
+              </h3>
+              <span class="text-[9px] text-slate-400 font-bold leading-none">複数組み合わせて作成！</span>
+            </div>
+            
+            <div class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold text-slate-400 leading-none">✨ キラキラ・装飾・記号</span>
+              <div class="flex flex-wrap gap-1" id="palette-deco"></div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold text-slate-400 leading-none">😊 ベース絵文字・表情</span>
+              <div class="flex flex-wrap gap-1" id="palette-emoji"></div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold text-slate-400 leading-none">🐾 動物・アイテム</span>
+              <div class="flex flex-wrap gap-1" id="palette-items"></div>
+            </div>
+          </div>
+
+          <!-- 作成した自作リスト管理 -->
+          <div class="bg-white p-3.5 rounded-2xl border border-indigo-100 shadow-2xs flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1 leading-none">
+                <span>📁</span> あなたが作成した顔文字・絵文字
+              </h3>
+              <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded leading-none" id="custom-list-count">0件</span>
+            </div>
+            <div id="custom-created-list" class="flex flex-col gap-1.5">
+              <p class="text-[11px] text-slate-400 text-center py-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 leading-snug">
+                まだ自作データはありません。<br>上のフォームから新規作成して登録しよう！
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==========================================
+           3. お気に入り (Favorites) タブ画面
+           ========================================== -->
+      <div id="screen-favorites" class="absolute inset-0 flex flex-col overflow-hidden transition-opacity duration-200 hidden">
+        <!-- 上部固定ヘッダー -->
+        <div class="shrink-0 bg-indigo-50/90 backdrop-blur-md px-3.5 py-2 border-b border-indigo-100/70 flex justify-between items-center z-30">
+          <h2 class="font-bold text-slate-800 text-xs flex items-center gap-1 leading-none">
+            <span class="text-pink-500">❤️</span> あなたのお気に入り
+          </h2>
+          <span class="text-[10px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-full border border-indigo-50 leading-none" id="fav-screen-count">0件</span>
+        </div>
+
+        <div id="favorites-list" class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3.5 pt-2.5 pb-6 flex flex-col gap-1.5">
+          <p id="fav-empty-msg" class="text-xs text-slate-400 text-center w-full py-6 bg-white/70 rounded-2xl border border-dashed border-indigo-100 my-auto px-4 leading-snug">
+            お気に入りはまだ登録されていません。<br>検索画面でカードの ❤️ をタップして追加しよう！
+          </p>
+        </div>
+      </div>
+
+      <!-- ==========================================
+           4. りれき (History) タブ画面
+           ========================================== -->
+      <div id="screen-history" class="absolute inset-0 flex flex-col overflow-hidden transition-opacity duration-200 hidden">
+        <!-- 上部固定ヘッダー -->
+        <div class="shrink-0 bg-indigo-50/90 backdrop-blur-md px-3.5 py-2 border-b border-indigo-100/70 flex justify-between items-center z-30">
+          <h2 class="font-bold text-slate-800 text-xs flex items-center gap-1 leading-none">
+            <span class="text-indigo-500">🕒</span> コピー履歴 (最大15件)
+          </h2>
+          <button onclick="clearHistory()" class="text-[10px] font-bold text-red-500 bg-red-50 hover:bg-red-100 px-2 py-1 rounded-md leading-none transition-colors">クリア</button>
+        </div>
+
+        <div id="history-list" class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3.5 pt-2.5 pb-6 flex flex-wrap gap-1.5 content-start">
+          <p id="history-empty-msg" class="text-xs text-slate-400 text-center w-full py-6 bg-white/70 rounded-2xl border border-dashed border-indigo-100 my-auto px-4 leading-snug">
+            コピーした履歴がここに蓄積されます。<br>タップしていつでも再コピーできます。
+          </p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ボトムナビゲーションバー（高さを詰めたコンパクト設計） -->
+    <nav class="bg-white border-t border-indigo-50 py-1.5 px-2 shrink-0 flex items-center justify-around shadow-lg z-40 rounded-t-2xl">
+      <button onclick="switchTab('search')" id="nav-search" class="flex flex-col items-center gap-0.5 py-0.5 w-16 focus:outline-none transition-transform active:scale-90">
+        <svg class="w-4 h-4 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+        <span class="text-[9px] font-bold leading-none transition-colors">さがす</span>
+      </button>
+
+      <button onclick="switchTab('maker')" id="nav-maker" class="flex flex-col items-center gap-0.5 py-0.5 w-16 focus:outline-none transition-transform active:scale-90 relative">
+        <svg class="w-4 h-4 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+        </svg>
+        <span class="text-[9px] font-bold leading-none transition-colors">つくる</span>
+      </button>
+
+      <button onclick="switchTab('favorites')" id="nav-favorites" class="flex flex-col items-center gap-0.5 py-0.5 w-16 focus:outline-none transition-transform active:scale-90 relative">
+        <svg class="w-4 h-4 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+        </svg>
+        <span class="text-[9px] font-bold leading-none transition-colors">お気に入り</span>
+        <span id="fav-badge" class="hidden absolute top-0 right-2 bg-pink-500 text-white text-[8px] font-extrabold w-3.5 h-3.5 rounded-full flex items-center justify-center leading-none">0</span>
+      </button>
+
+      <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center gap-0.5 py-0.5 w-16 focus:outline-none transition-transform active:scale-90">
+        <svg class="w-4 h-4 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <span class="text-[9px] font-bold leading-none transition-colors">りれき</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- トースト通知（コピー＆新規登録共通） -->
+  <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2.5 transform translate-y-16 opacity-0 transition-all duration-300 ease-out z-50 max-w-xs w-[85%] pointer-events-none">
+    <div id="toast-icon" class="bg-emerald-500 text-white rounded-full p-1 shrink-0 flex items-center justify-center">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+      </svg>
+    </div>
+    <div class="min-w-0 flex-1">
+      <p id="toast-title" class="text-[10px] text-slate-400 font-bold leading-none">コピーしました！</p>
+      <p id="toast-text" class="text-xs font-bold truncate text-amber-300 mt-0.5"></p>
+    </div>
+  </div>
+
+  <!-- PWA（スマホアプリ化）案内モーダル -->
+  <div id="pwa-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4" onclick="closePwaModal(event)">
+    <div class="bg-white w-full max-w-[350px] rounded-3xl p-5 shadow-2xl border border-indigo-100 flex flex-col gap-3.5 animate-fade-in" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-500 text-white flex items-center justify-center text-base font-black shadow-sm">
+            ^ω^
+          </div>
+          <div>
+            <h3 class="text-sm font-black text-indigo-950 leading-none">スマホアプリとして追加</h3>
+            <p class="text-[10px] text-slate-400 font-bold leading-tight mt-0.5">ホーム画面から全画面で起動できます</p>
+          </div>
+        </div>
+        <button onclick="closePwaModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-full bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Android用ワンクリックインストールボタン（対応ブラウザ時のみ表示） -->
+      <button id="native-install-btn" onclick="triggerNativeInstall()" class="hidden w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold text-xs py-2.5 rounded-xl shadow-md leading-none active:scale-95 transition-all">
+        ✨ 今すぐホーム画面にインストール
+      </button>
+
+      <!-- 手動追加手順（iPhone / Android） -->
+      <div class="flex flex-col gap-2 text-[11px]">
+        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 flex flex-col gap-1">
+          <div class="font-black text-slate-800 flex items-center gap-1 leading-none">
+            <span>🍎</span> iPhone / iPad（Safari）の場合
+          </div>
+          <ol class="list-decimal list-inside text-slate-600 space-y-0.5 leading-snug mt-1 text-[10px]">
+            <li>画面下の <strong>共有ボタン（□に↑）</strong> をタップ</li>
+            <li>下にスクロールして <strong>「ホーム画面に追加」</strong> を選択</li>
+            <li>右上の <strong>「追加」</strong> をタップして完了！</li>
+          </ol>
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 flex flex-col gap-1">
+          <div class="font-black text-slate-800 flex items-center gap-1 leading-none">
+            <span>🤖</span> Android（Chrome）の場合
+          </div>
+          <ol class="list-decimal list-inside text-slate-600 space-y-0.5 leading-snug mt-1 text-[10px]">
+            <li>右上の <strong>メニュー（︙）</strong> をタップ</li>
+            <li><strong>「アプリをインストール」</strong> または <strong>「ホーム画面に追加」</strong> を選択</li>
+            <li><strong>「インストール」</strong> をタップして完了！</li>
+          </ol>
+        </div>
+      </div>
+
+      <p class="text-[9px] text-slate-400 text-center leading-tight">
+        ※Webサーバー（GitHub Pages / Netlify / Vercel等）にアップして開くとホーム画面に追加できます。
+      </p>
+
+      <button onclick="closePwaModal()" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-xs py-2 rounded-xl leading-none transition-colors">
+        とじる
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // PWA（Web App Manifest ＆ アプリアイコン）動的生成
+    // =========================================================
+    let deferredInstallPrompt = null;
+
+    function setupPWA() {
+      try {
+        // 1. Canvasで192x192のアプリアイコン画像を動的生成
+        const canvas = document.createElement("canvas");
+        canvas.width = 192;
+        canvas.height = 192;
+        const ctx = canvas.getContext("2d");
+
+        // 背景グラデーション
+        const grad = ctx.createLinearGradient(0, 0, 192, 192);
+        grad.addColorStop(0, "#4f46e5");
+        grad.addColorStop(1, "#7c3aed");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 192, 192);
+
+        // かわいい顔文字アイコン描画
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 46px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("(*^ω^*)", 96, 84);
+
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("Kaomoji Hub", 96, 138);
+
+        const iconDataUrl = canvas.toDataURL("image/png");
+
+        // iOS用 apple-touch-icon 設定
+        const appleIconLink = document.getElementById("apple-touch-icon-link");
+        if (appleIconLink) appleIconLink.href = iconDataUrl;
+
+        // 2. Web App Manifest JSON を動的生成してBlob URLとして紐付け
+        const manifest = {
+          name: "Kaomoji & Emoji Hub",
+          short_name: "Kaomoji Hub",
+          description: "顔文字・絵文字の検索＆新規作成アプリ",
+          start_url: window.location.href,
+          display: "standalone",
+          background_color: "#eef2ff",
+          theme_color: "#4f46e5",
+          orientation: "portrait",
+          icons: [
+            {
+              src: iconDataUrl,
+              sizes: "192x192",
+              type: "image/png",
+              purpose: "any maskable"
+            }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById("pwa-manifest-link");
+        if (manifestLink) manifestLink.href = manifestUrl;
+
+        // 3. すでにホーム画面からスタンドアロン起動されている場合は「アプリ化」ボタンを非表示
+        const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        if (isStandalone) {
+          const installBtn = document.getElementById("pwa-install-btn");
+          if (installBtn) installBtn.classList.add("hidden");
+        }
+      } catch (e) {
+        console.warn("PWA初期化スキップ:", e);
+      }
+    }
+
+    // Android Chrome等のインストールプロンプト捕捉
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const nativeBtn = document.getElementById("native-install-btn");
+      if (nativeBtn) nativeBtn.classList.remove("hidden");
+    });
+
+    function openPwaModal() {
+      document.getElementById("pwa-modal").classList.remove("hidden");
+    }
+
+    function closePwaModal(e) {
+      if (!e || e.target.id === "pwa-modal") {
+        document.getElementById("pwa-modal").classList.add("hidden");
+      }
+    }
+
+    async function triggerNativeInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === "accepted") {
+        deferredInstallPrompt = null;
+        closePwaModal();
+        showToast("インストール完了！", "ホーム画面に追加されました");
+      }
+    }
+
+    // =========================================================
+    // LocalStorage キー定義
+    // =========================================================
+    const STORAGE_KEYS = {
+      CUSTOM_ITEMS: "kaomoji_hub_custom_items_v1",
+      FAVORITES: "kaomoji_hub_favorites_v1",
+      HISTORY: "kaomoji_hub_history_v1"
+    };
+
+    // =========================================================
+    // 基本データベース
+    // =========================================================
+    const PRIMARY_DATABASE = [
+      // --- 顔文字 ---
+      { type: "kaomoji", char: "(o^▽^o)", category: "happy", tags: ["うれしい", "喜び", "笑顔", "ハッピー", "わーい", "happy", "smile"] },
+      { type: "kaomoji", char: "(*^ω^*)", category: "happy", tags: ["うれしい", "笑顔", "ニコニコ", "かわいい", "smile", "てへ"] },
+      { type: "kaomoji", char: "(≧▽≦)", category: "happy", tags: ["うれしい", "楽しい", "笑顔", "爆笑", "やったー", "smile"] },
+      { type: "kaomoji", char: "ヾ(≧▽≦*)o", category: "happy", tags: ["うれしい", "楽しい", "喜び", "わーい", "smile"] },
+      { type: "kaomoji", char: "（〃▽〃）", category: "happy", tags: ["うれしい", "照れる", "かわいい", "デレ"] },
+      { type: "kaomoji", char: "o(〃＾▽＾〃)o", category: "happy", tags: ["うれしい", "にこにこ", "喜び", "ハッピー"] },
+      { type: "kaomoji", char: "(*^▽^*)", category: "happy", tags: ["笑顔", "うれしい", "挨拶", "ニコニコ"] },
+      { type: "kaomoji", char: "ヽ(✿ﾟ▽ﾟ)ノ", category: "happy", tags: ["うれしい", "花", "華やか", "わーい", "happy"] },
+      { type: "kaomoji", char: "(((o(*ﾟ▽ﾟ*)o)))", category: "happy", tags: ["うれしい", "ワクワク", "興奮", "期待"] },
+      { type: "kaomoji", char: "(๑>◡<๑)", category: "happy", tags: ["うれしい", "かわいい", "喜び", "にっこり"] },
+      { type: "kaomoji", char: "(｡•́︿•̀｡)", category: "sad", tags: ["悲しい", "しょぼん", "泣く", "シュン", "sad", "へこむ"] },
+      { type: "kaomoji", char: "(；′⌒`)", category: "sad", tags: ["悲しい", "泣く", "号泣", "つらい", "sad"] },
+      { type: "kaomoji", char: "（；_；）", category: "sad", tags: ["悲しい", "泣く", "うるうる", "涙", "sad"] },
+      { type: "kaomoji", char: "つ._.)", category: "sad", tags: ["悲しい", "いじける", "しょぼん", "sad"] },
+      { type: "kaomoji", char: "｡:ﾟ(｡ﾉω＼｡)ﾟ:｡", category: "sad", tags: ["悲しい", "号泣", "泣く", "大泣き", "涙", "sad"] },
+      { type: "kaomoji", char: "(ノωヽ)", category: "sad", tags: ["悲しい", "恥ずかしい", "泣く", "照れる"] },
+      { type: "kaomoji", char: "(/_ _ )/...", category: "sad", tags: ["落胆", "がっくり", "ショック", "疲れた", "orz"] },
+      { type: "kaomoji", char: "・°・(ノД｀)・°・", category: "sad", tags: ["泣く", "号泣", "悲しい", "わーん"] },
+      { type: "kaomoji", char: "（┬┬＿┬┬）", category: "sad", tags: ["悲しい", "涙", "大泣き", "泣く"] },
+      { type: "kaomoji", char: "( ╬◣ ◢ )", category: "angry", tags: ["怒る", "おこ", "激怒", "ぷんぷん", "angry"] },
+      { type: "kaomoji", char: "(* ￣︿￣)", category: "angry", tags: ["怒る", "不機嫌", "ぷい", "むすっ", "angry"] },
+      { type: "kaomoji", char: "( ﾟДﾟ)σ", category: "angry", tags: ["怒る", "指差し", "コラ", "怒", "angry"] },
+      { type: "kaomoji", char: "ヽ(`Д´)ﾉ", category: "angry", tags: ["怒る", "ぷんぷん", "激怒", "angry"] },
+      { type: "kaomoji", char: "凸(艹皿艹 )", category: "angry", tags: ["怒る", "激怒", "挑発", "angry"] },
+      { type: "kaomoji", char: "٩(╬ʘ益ʘ╬)۶", category: "angry", tags: ["怒る", "激怒", "発狂", "鬼おこ"] },
+      { type: "kaomoji", char: "((٩(๑`^´๑)۶))", category: "angry", tags: ["怒る", "ぷんぷん", "駄々っ子", "かわいい"] },
+      { type: "kaomoji", char: "m(_ _)m", category: "greet", tags: ["挨拶", "お辞儀", "ごめんなさい", "謝罪", "ペコリ", "よろしく"] },
+      { type: "kaomoji", char: "(*￣▽￣*)ブイ", category: "greet", tags: ["挨拶", "バイバイ", "やあ", "バイ", "ブイ"] },
+      { type: "kaomoji", char: "ヾ(•ω•`)o", category: "greet", tags: ["挨拶", "バイバイ", "手を振る", "hello", "bye"] },
+      { type: "kaomoji", char: "(*^▽^*)ノ", category: "greet", tags: ["挨拶", "ハロー", "やあ", "はーい"] },
+      { type: "kaomoji", char: "お疲れ様でした (o_ _)o", category: "greet", tags: ["挨拶", "お疲れ", "疲れた", "倒れる"] },
+      { type: "kaomoji", char: "ちわっす(๑•̀ㅂ•́)و✧", category: "greet", tags: ["挨拶", "ガッツポーズ", "応援", "がんばる", "やあ"] },
+      { type: "kaomoji", char: "よろしくね！(｡･ω･｡)", category: "greet", tags: ["挨拶", "よろしく", "紹介", "かわいい"] },
+      { type: "kaomoji", char: "(=^・^=)", category: "animal", tags: ["動物", "猫", "ねこ", "にゃー", "cat", "animal"] },
+      { type: "kaomoji", char: "(=^ω^=)", category: "animal", tags: ["動物", "猫", "ねこ", "にゃんこ", "cat"] },
+      { type: "kaomoji", char: "U^ｪ^U", category: "animal", tags: ["動物", "犬", "いぬ", "わんこ", "dog"] },
+      { type: "kaomoji", char: "(￣(ｴ)￣)ﾉ", category: "animal", tags: ["動物", "熊", "くま", "ベアー", "bear"] },
+      { type: "kaomoji", char: "（・⊝・）", category: "animal", tags: ["動物", "鳥", "とり", "ペンギン", "bird"] },
+      { type: "kaomoji", char: "₍ᐢ. ̫ .ᐢ₎", category: "animal", tags: ["動物", "うさぎ", "かわいい", "ウサギ", "rabbit"] },
+      { type: "kaomoji", char: "Σ(￣ロ￣lll)", category: "surprised", tags: ["驚く", "ショック", "ガーン", "びっくり", "surprised", "あせる"] },
+      { type: "kaomoji", char: "( ﾟДﾟ)", category: "surprised", tags: ["驚く", "唖然", "びっくり", "ぽかん"] },
+      { type: "kaomoji", char: "w(ﾟДﾟ)w", category: "surprised", tags: ["驚く", "うわー", "びっくり", "驚き"] },
+      { type: "kaomoji", char: "(◎_◎;)", category: "surprised", tags: ["驚く", "パニック", "ぐるぐる", "目が回る"] },
+      { type: "kaomoji", char: "(*^.^*)", category: "love", tags: ["照れる", "好き", "ハート", "ラブラブ", "かわいい", "love"] },
+      { type: "kaomoji", char: "(｡･ω･｡)ﾉ♡", category: "love", tags: ["好き", "ハート", "ラブラブ", "愛", "love"] },
+      { type: "kaomoji", char: "Chu! ♡( ˘ ³˘)♥", category: "love", tags: ["好き", "キス", "ちゅ", "ハート", "love"] },
+
+      // --- 主要な絵文字 ---
+      { type: "emoji", char: "😀", category: "happy", tags: ["笑顔", "ニコニコ", "にっこり", "うれしい", "楽しい", "happy"] },
+      { type: "emoji", char: "😆", category: "happy", tags: ["爆笑", "笑顔", "うれしい", "楽しい", "笑う", "happy"] },
+      { type: "emoji", char: "😂", category: "happy", tags: ["うれし泣き", "爆笑", "おもしろい", "泣き笑い", "笑う", "涙"] },
+      { type: "emoji", char: "😊", category: "happy", tags: ["にこにこ", "笑顔", "幸せ", "ほっこり", "smile"] },
+      { type: "emoji", char: "😎", category: "happy", tags: ["サングラス", "かっこいい", "余裕", "クール", "cool"] },
+      { type: "emoji", char: "🥳", category: "happy", tags: ["お祝い", "パーティー", "クラッカー", "誕生日", "おめでとう"] },
+      { type: "emoji", char: "✨", category: "happy", tags: ["キラキラ", "綺麗", "スター", "輝く", "光"] },
+      { type: "emoji", char: "🎉", category: "happy", tags: ["クラッカー", "おめでとう", "祝う", "パーティー"] },
+      { type: "emoji", char: "😭", category: "sad", tags: ["大泣き", "号泣", "つらい", "悲しい", "涙", "sad", "うわーん", "ぴえん"] },
+      { type: "emoji", char: "😢", category: "sad", tags: ["泣く", "涙", "悲しい", "しょんぼり", "ホロリ", "sad", "ぴえん"] },
+      { type: "emoji", char: "🥺", category: "sad", tags: ["おねだり", "うるうる", "ぴえん", "お願い", "かわいい"] },
+      { type: "emoji", char: "😞", category: "sad", tags: ["がっかり", "落胆", "落ち込む", "悲しい", "しょぼん"] },
+      { type: "emoji", char: "😠", category: "angry", tags: ["怒る", "おこ", "不機嫌", "むすっ", "angry"] },
+      { type: "emoji", char: "😡", category: "angry", tags: ["激怒", "おこ", "ぷんぷん", "怒る", "赤くなる"] },
+      { type: "emoji", char: "🔥", category: "angry", tags: ["炎", "ファイヤー", "情熱", "怒り", "燃える"] },
+      { type: "emoji", char: "👍", category: "greet", tags: ["グッド", "いいね", "賛成", "了解", "ok", "good"] },
+      { type: "emoji", char: "🙏", category: "greet", tags: ["祈る", "お願い", "ありがとう", "感謝", "ごめん", "合掌"] },
+      { type: "emoji", char: "🐱", category: "animal", tags: ["猫", "ねこ", "キャット", "にゃんこ", "cat", "animal"] },
+      { type: "emoji", char: "🐶", category: "animal", tags: ["犬", "いぬ", "ドッグ", "わんこ", "dog", "animal"] },
+      { type: "emoji", char: "🍣", category: "food", tags: ["寿司", "スシ", "すし", "日本食", "和食", "sushi"] },
+      { type: "emoji", char: "🇯🇵", category: "object", tags: ["日本", "にほん", "国旗", "japan", "flag"] },
+      { type: "emoji", char: "🇺🇸", category: "object", tags: ["アメリカ", "米国", "国旗", "usa", "flag"] }
+    ];
+
+    const CATEGORIES = {
+      all: { label: "✨ すべて" },
+      happy: { label: "😆 喜ぶ・顔" },
+      sad: { label: "😭 哀しい・泣く" },
+      angry: { label: "💢 怒る・感情" },
+      greet: { label: "👋 挨拶・手の動作" },
+      animal: { label: "🐱 動物・自然" },
+      surprised: { label: "😳 驚く・焦る" },
+      love: { label: "❤️ 恋愛・好き" },
+      food: { label: "🍟 フード・ドリンク" },
+      object: { label: "🎒 道具・記号・他" }
+    };
+
+    const EMOJI_RANGES = [
+      { start: 0x1F600, end: 0x1F64F, baseCategory: "happy" },
+      { start: 0x1F910, end: 0x1F92F, baseCategory: "happy" },
+      { start: 0x1F970, end: 0x1F97F, baseCategory: "happy" },
+      { start: 0x1F9D0, end: 0x1F9DF, baseCategory: "greet" }, 
+      { start: 0x1FAE0, end: 0x1FAEF, baseCategory: "surprised" },
+      { start: 0x1F440, end: 0x1F450, baseCategory: "greet" },
+      { start: 0x1F460, end: 0x1F492, baseCategory: "greet" },
+      { start: 0x1F493, end: 0x1F49F, baseCategory: "love" },
+      { start: 0x1F91F, end: 0x1F93A, baseCategory: "greet" },
+      { start: 0x1F400, end: 0x1F43F, baseCategory: "animal" },
+      { start: 0x1F441, end: 0x1F445, baseCategory: "animal" },
+      { start: 0x1F300, end: 0x1F32F, baseCategory: "animal" },
+      { start: 0x1F330, end: 0x1F34F, baseCategory: "animal" },
+      { start: 0x1F980, end: 0x1F9BF, baseCategory: "animal" },
+      { start: 0x1FAB0, end: 0x1FABF, baseCategory: "animal" },
+      { start: 0x1F350, end: 0x1F37F, baseCategory: "food" },
+      { start: 0x1F950, end: 0x1F96F, baseCategory: "food" },
+      { start: 0x1F380, end: 0x1F3DF, baseCategory: "object" },
+      { start: 0x1F940, end: 0x1F94F, baseCategory: "object" },
+      { start: 0x1F680, end: 0x1F6DF, baseCategory: "object" },
+      { start: 0x1F3E0, end: 0x1F3FF, baseCategory: "object" },
+      { start: 0x1F4A0, end: 0x1F4FF, baseCategory: "object" },
+      { start: 0x1F500, end: 0x1F5FF, baseCategory: "object" },
+      { start: 0x1F9E0, end: 0x1F9FF, baseCategory: "object" },
+      { start: 0x1FA70, end: 0x1FAAF, baseCategory: "object" },
+      { start: 0x2600,  end: 0x26FF,  baseCategory: "object" },
+      { start: 0x2700,  end: 0x27BF,  baseCategory: "object" },
+      { start: 0x1F1E6, end: 0x1F1FF, baseCategory: "object" }
+    ];
+
+    // アプリ状態変数
+    let CONTENT_DATABASE = [];
+    let customItems = []; // ユーザーが新規作成したアイテム
+    let favorites = []; 
+    let copyHistory = []; 
+
+    let activeTab = "search";
+    let activeType = "all";
+    let activeCategory = "all";
+    let searchQuery = "";
+    let makerMode = "parts"; // 'parts' | 'combo'
+
+    let currentFilteredList = [];
+    let renderLimit = 30;
+    let loadedCount = 0;
+    let totalPurgedCount = 0;
+
+    // DOM要素
+    const kaomojiGrid = document.getElementById("kaomoji-grid");
+    const emptyState = document.getElementById("empty-state");
+    const categoryTabsContainer = document.getElementById("category-tabs");
+    const searchInput = document.getElementById("search-input");
+    const clearSearchBtn = document.getElementById("clear-search");
+    const resultsTitle = document.getElementById("results-title");
+    const filteredCount = document.getElementById("filtered-count");
+    
+    const favAsideCountLabel = document.getElementById("fav-screen-count");
+    const favBadge = document.getElementById("fav-badge");
+    const favoritesListContainer = document.getElementById("favorites-list");
+    const favEmptyMsg = document.getElementById("fav-empty-msg");
+    const historyListContainer = document.getElementById("history-list");
+    const historyEmptyMsg = document.getElementById("history-empty-msg");
+    const lazyTrigger = document.getElementById("lazy-trigger");
+
+    // メーカーDOM
+    const selectLeft = document.getElementById("part-left");
+    const selectRight = document.getElementById("part-right");
+    const selectEyeLeft = document.getElementById("part-eye-left");
+    const selectEyeRight = document.getElementById("part-eye-right");
+    const selectMouth = document.getElementById("part-mouth");
+    const selectHand = document.getElementById("part-hand");
+    const customCharInput = document.getElementById("custom-char-input");
+    const saveCategorySelect = document.getElementById("save-category");
+    const saveTagsInput = document.getElementById("save-tags");
+
+    // ==========================================
+    // LocalStorage 読み書き
+    // ==========================================
+    function loadSavedData() {
+      try {
+        const savedCustom = localStorage.getItem(STORAGE_KEYS.CUSTOM_ITEMS);
+        if (savedCustom) customItems = JSON.parse(savedCustom);
+
+        const savedFavs = localStorage.getItem(STORAGE_KEYS.FAVORITES);
+        if (savedFavs) favorites = JSON.parse(savedFavs);
+
+        const savedHist = localStorage.getItem(STORAGE_KEYS.HISTORY);
+        if (savedHist) copyHistory = JSON.parse(savedHist);
+      } catch (e) {
+        console.warn("ストレージ読み込みエラー:", e);
+      }
+    }
+
+    function saveToStorage(key, data) {
+      try {
+        localStorage.setItem(key, JSON.stringify(data));
+      } catch (e) {
+        console.warn("ストレージ保存エラー:", e);
+      }
+    }
+
+    // ==========================================
+    // 豆腐（文字化け）検知フィルター
+    // ==========================================
+    function isEmojiSupported(emoji) {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return true;
+      
+      canvas.width = 16;
+      canvas.height = 16;
+      ctx.font = "12px sans-serif";
+      ctx.textBaseline = "top";
+      ctx.clearRect(0, 0, 16, 16);
+
+      ctx.fillText("\uFFFF", 0, 0);
+      const unsupportedData = ctx.getImageData(0, 0, 16, 16).data.toString();
+
+      ctx.clearRect(0, 0, 16, 16);
+      ctx.fillText(emoji, 0, 0);
+      const emojiData = ctx.getImageData(0, 0, 16, 16).data.toString();
+
+      if (unsupportedData === emojiData) return false;
+
+      let isTransparent = true;
+      const imgData = ctx.getImageData(0, 0, 16, 16).data;
+      for (let i = 3; i < imgData.length; i += 4) {
+        if (imgData[i] > 0) {
+          isTransparent = false;
+          break;
+        }
+      }
+      return !isTransparent;
+    }
+
+    // ==========================================
+    // データベース構築（自作アイテムを先頭に配置）
+    // ==========================================
+    function buildDatabase() {
+      CONTENT_DATABASE = [];
+      const addedSet = new Set();
+      totalPurgedCount = 0;
+
+      // 1. ユーザー自作アイテムを最優先で追加
+      customItems.forEach(item => {
+        CONTENT_DATABASE.push(item);
+        addedSet.add(item.char);
+      });
+
+      // 2. プリセットデータベース
+      PRIMARY_DATABASE.forEach(item => {
+        if (addedSet.has(item.char)) return;
+        if (item.type === "kaomoji" || isEmojiSupported(item.char)) {
+          CONTENT_DATABASE.push(item);
+          addedSet.add(item.char);
+        } else {
+          totalPurgedCount++;
+        }
+      });
+
+      // 3. Unicode絵文字レンジ
+      EMOJI_RANGES.forEach(range => {
+        if (range.start === 0x1F1E6 && range.end === 0x1F1FF) {
+          const flagChars = ["JP", "US", "CN", "KR", "GB", "FR", "DE", "IT", "ES", "CA", "AU", "BR", "RU", "IN", "MX", "SG", "TH", "VN", "MY"];
+          flagChars.forEach(code => {
+            const char = String.fromCodePoint(
+              0x1F1E6 + code.charCodeAt(0) - 65,
+              0x1F1E6 + code.charCodeAt(1) - 65
+            );
+            if (!addedSet.has(char)) {
+              if (isEmojiSupported(char)) {
+                CONTENT_DATABASE.push({
+                  type: "emoji",
+                  char: char,
+                  category: "object",
+                  tags: ["国旗", "旗", "flag", code.toLowerCase(), "海外", "国"]
+                });
+              } else {
+                totalPurgedCount++;
+              }
+              addedSet.add(char);
+            }
+          });
+          return;
+        }
+
+        for (let cp = range.start; cp <= range.end; cp++) {
+          if (cp >= 0xD800 && cp <= 0xDFFF) continue;
+          try {
+            const char = String.fromCodePoint(cp);
+            if (addedSet.has(char)) continue;
+
+            if (!isEmojiSupported(char)) {
+              totalPurgedCount++;
+              continue;
+            }
+
+            let category = range.baseCategory;
+            let tags = ["絵文字", "emoji", `u-${cp.toString(16)}`];
+
+            if (cp >= 0x1F600 && cp <= 0x1F64F) {
+              if (cp <= 0x1F60F) { category = "happy"; tags.push("笑顔", "スマイル", "うれしい"); }
+              else if (cp >= 0x1F610 && cp <= 0x1F61F) { category = "sad"; tags.push("悲しい", "真顔", "泣き", "しょぼん"); }
+              else if (cp >= 0x1F620 && cp <= 0x1F62F) { category = "angry"; tags.push("おこ", "不満", "いらいら", "怒る"); }
+              else if (cp >= 0x1F630 && cp <= 0x1F63F) { category = "surprised"; tags.push("驚き", "あせる", "ショック", "びっくり"); }
+              else { category = "happy"; }
+            }
+
+            if (category === "food") tags.push("食べ物", "フード", "ご飯", "おやつ", "グルメ");
+            else if (category === "animal") tags.push("動物", "生き物", "自然", "ペット", "植物", "花");
+            else if (category === "greet") tags.push("人", "ジェスチャー", "手", "動作", "ポーズ");
+            else if (category === "love") tags.push("ハート", "恋愛", "好き", "きゅん");
+            else if (category === "object") tags.push("モノ", "道具", "雑貨", "記号", "ツール", "趣味");
+
+            CONTENT_DATABASE.push({ type: "emoji", char: char, category: category, tags: tags });
+            addedSet.add(char);
+          } catch(e) {}
+        }
+      });
+
+      updateHeaderStats();
+    }
+
+    function updateHeaderStats() {
+      document.getElementById("app-subtitle").innerText = `自作: ${customItems.length}件 / 未対応 ${totalPurgedCount}件非表示`;
+      const liveDbCountLabel = document.getElementById("db-count");
+      if (liveDbCountLabel) liveDbCountLabel.innerText = CONTENT_DATABASE.length;
+    }
+
+    // ==========================================
+    // 初期化関数
+    // ==========================================
+    function init() {
+      loadSavedData();
+      buildDatabase();
+      updateTypeFilterUI();
+      renderCategoryTabs();
+      loadMakerParts();
+      renderComboPalettes();
+      renderCustomCreatedList();
+      setupInfiniteScroll();
+      updateFavBadges();
+      renderFavorites();
+      renderHistory();
+      filterAndRender();
+
+      searchInput.addEventListener("input", (e) => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        if (searchQuery.length > 0) {
+          clearSearchBtn.classList.remove("hidden");
+        } else {
+          clearSearchBtn.classList.add("hidden");
+        }
+        filterAndRender();
+      });
+
+      clearSearchBtn.addEventListener("click", resetSearch);
+    }
+
+    // ==========================================
+    // アプリタブ切替
+    // ==========================================
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const screens = ["search", "maker", "favorites", "history"];
+      screens.forEach(scr => {
+        const scrEl = document.getElementById(`screen-${scr}`);
+        const navEl = document.getElementById(`nav-${scr}`);
+        if (scr === tabName) {
+          scrEl.classList.remove("hidden");
+          scrEl.classList.add("animate-fade-in");
+          navEl.classList.add("text-indigo-600");
+          navEl.classList.remove("text-slate-400");
+        } else {
+          scrEl.classList.add("hidden");
+          navEl.classList.add("text-slate-400");
+          navEl.classList.remove("text-indigo-600");
+        }
+      });
+    }
+
+    // ==========================================
+    // フィルター関連
+    // ==========================================
+    function changeType(type) {
+      activeType = type;
+      updateTypeFilterUI();
+      filterAndRender();
+    }
+
+    function updateTypeFilterUI() {
+      const types = ["all", "kaomoji", "emoji", "custom"];
+      types.forEach(t => {
+        const btn = document.getElementById(`type-${t}`);
+        if (t === activeType) {
+          btn.className = "flex-1 text-center py-1 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-2xs leading-none transition-all";
+        } else {
+          btn.className = "flex-1 text-center py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-slate-600 leading-none transition-all";
+        }
+      });
+    }
+
+    function renderCategoryTabs() {
+      categoryTabsContainer.innerHTML = "";
+      Object.keys(CATEGORIES).forEach(key => {
+        const cat = CATEGORIES[key];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold leading-none transition-all whitespace-nowrap flex items-center gap-1 focus:outline-none`;
+        
+        if (activeCategory === key) {
+          btn.classList.add("bg-indigo-100", "text-indigo-800", "ring-1", "ring-indigo-300/60");
+        } else {
+          btn.classList.add("bg-white", "text-slate-500", "hover:bg-slate-100/60", "border", "border-indigo-50");
+        }
+
+        btn.innerText = cat.label;
+        btn.addEventListener("click", () => {
+          activeCategory = key;
+          renderCategoryTabs();
+          filterAndRender();
+        });
+
+        categoryTabsContainer.appendChild(btn);
+      });
+    }
+
+    // ==========================================
+    // 検索 & 描画コア
+    // ==========================================
+    function filterAndRender() {
+      currentFilteredList = CONTENT_DATABASE.filter(item => {
+        let matchType = false;
+        if (activeType === "all") matchType = true;
+        else if (activeType === "custom") matchType = Boolean(item.isCustom);
+        else matchType = (item.type === activeType);
+
+        const matchCategory = (activeCategory === "all" || item.category === activeCategory);
+        
+        let matchQuery = true;
+        if (searchQuery) {
+          const lowerQuery = searchQuery.toLowerCase().trim();
+          const inChar = item.char && item.char.toLowerCase().includes(lowerQuery);
+          const inTags = item.tags && item.tags.some(tag => tag && typeof tag === 'string' && tag.toLowerCase().includes(lowerQuery));
+          const inCategoryText = item.category && item.category.toLowerCase().includes(lowerQuery);
+          matchQuery = inChar || inTags || inCategoryText;
+        }
+
+        return matchType && matchCategory && matchQuery;
+      });
+
+      const typeMap = { all: "すべて", kaomoji: "顔文字", emoji: "絵文字", custom: "自作アイテム" };
+      const typeLabel = typeMap[activeType] || "すべて";
+      const activeLabel = (CATEGORIES[activeCategory] || CATEGORIES.all).label;
+      
+      if (searchQuery) {
+        resultsTitle.innerText = `「${searchQuery}」の結果`;
+      } else {
+        resultsTitle.innerText = `${activeLabel} の${typeLabel}`;
+      }
+      filteredCount.innerText = `${currentFilteredList.length}件`;
+
+      loadedCount = 0;
+      kaomojiGrid.innerHTML = "";
+
+      if (currentFilteredList.length === 0) {
+        emptyState.classList.remove("hidden");
+        kaomojiGrid.classList.add("hidden");
+        lazyTrigger.classList.add("hidden");
+      } else {
+        emptyState.classList.add("hidden");
+        kaomojiGrid.classList.remove("hidden");
+        lazyTrigger.classList.remove("hidden");
+        
+        loadMoreItems();
+        triggerLoadIfNeeded();
+      }
+    }
+
+    function escapeHtmlAttr(str) {
+      return str.replace(/&/g, "&amp;").replace(/'/g, "&#39;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function loadMoreItems() {
+      const nextBatch = currentFilteredList.slice(loadedCount, loadedCount + renderLimit);
+      
+      nextBatch.forEach(item => {
+        const isFav = favorites.includes(item.char);
+        const card = document.createElement("div");
+        
+        const isEmoji = item.type === "emoji";
+        const textClass = isEmoji 
+          ? "text-2xl py-2.5 group-hover:scale-110 duration-200 transition-transform leading-none" 
+          : "text-xs font-bold py-3 tracking-wide group-hover:text-indigo-900 group-hover:scale-105 duration-200 transition-transform truncate max-w-full text-center px-1 leading-tight";
+
+        const borderClass = item.isCustom 
+          ? "border-emerald-200 bg-emerald-50/20" 
+          : "border-indigo-100/40 bg-white";
+
+        card.className = `${borderClass} p-2 rounded-2xl border hover:border-indigo-200/80 hover:shadow-xs transition-all group flex flex-col justify-between items-center gap-0.5 relative overflow-hidden active:scale-95 cursor-pointer min-h-[76px]`;
+        
+        const badgeHtml = item.isCustom 
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 leading-none">✨自作</span>`
+          : `<span class="px-1 py-0.5 rounded leading-none ${isEmoji ? 'bg-amber-50 text-amber-600' : 'bg-indigo-50 text-indigo-600'}">${isEmoji ? 'Emoji' : 'Kaomoji'}</span>`;
+
+        const safeCharAttr = escapeHtmlAttr(item.char);
+
+        card.innerHTML = `
+          <!-- お気に入りハートボタン -->
+          <button 
+            type="button" 
+            data-char="${safeCharAttr}"
+            class="fav-btn absolute top-1 right-1 text-slate-300 hover:text-pink-500 hover:scale-110 active:scale-90 transition-all p-1 z-10"
+            title="お気に入り"
+          >
+            <svg class="w-3.5 h-3.5 ${isFav ? 'fill-pink-500 text-pink-500' : 'fill-none text-slate-300'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+          </button>
+
+          <!-- コンテンツ -->
+          <div class="${textClass} text-slate-800 select-none">
+            ${item.char}
+          </div>
+
+          <!-- ミニバッジ -->
+          <div class="flex gap-1 w-full justify-center text-[8px] font-bold text-slate-400">
+            ${badgeHtml}
+          </div>
+        `;
+
+        const favBtn = card.querySelector(".fav-btn");
+        favBtn.addEventListener("click", (e) => {
+          toggleFavorite(e, item.char);
+        });
+
+        card.addEventListener("click", (e) => {
+          if (e.target.closest("button")) return;
+          copyToClipboard(item.char);
+        });
+
+        kaomojiGrid.appendChild(card);
+      });
+
+      loadedCount += nextBatch.length;
+
+      if (loadedCount >= currentFilteredList.length) {
+        lazyTrigger.classList.add("hidden");
+      } else {
+        lazyTrigger.classList.remove("hidden");
+      }
+    }
+
+    function setupInfiniteScroll() {
+      const container = document.getElementById("search-scroll-container");
+      container.addEventListener("scroll", () => {
+        if (container.scrollTop + container.clientHeight >= container.scrollHeight - 100) {
+          triggerLoadIfNeeded();
+        }
+      });
+    }
+
+    function triggerLoadIfNeeded() {
+      if (loadedCount < currentFilteredList.length) {
+        loadMoreItems();
+      }
+    }
+
+    function resetSearch() {
+      searchInput.value = "";
+      searchQuery = "";
+      clearSearchBtn.classList.add("hidden");
+      activeType = "all";
+      activeCategory = "all";
+      updateTypeFilterUI();
+      renderCategoryTabs();
+      filterAndRender();
+    }
+
+    // ==========================================
+    // コピー & トースト
+    // ==========================================
+    function copyToClipboard(text) {
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.style.top = "0";
+      textArea.style.left = "0";
+      textArea.style.position = "fixed";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      
+      let successful = false;
+      try {
+        successful = document.execCommand('copy');
+      } catch (err) {
+        console.error('コピー失敗しました', err);
+      }
+      document.body.removeChild(textArea);
+
+      if (successful) {
+        showToast("コピーしました！", text);
+        addHistory(text);
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(title, text) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-title").innerText = title;
+      document.getElementById("toast-text").innerText = text;
+
+      toast.classList.remove("translate-y-16", "opacity-0");
+      toast.classList.add("translate-y-0", "opacity-100");
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove("translate-y-0", "opacity-100");
+        toast.classList.add("translate-y-16", "opacity-0");
+      }, 2000);
+    }
+
+    // ==========================================
+    // お気に入り管理
+    // ==========================================
+    function updateFavBadges() {
+      if (favAsideCountLabel) favAsideCountLabel.innerText = `${favorites.length}件`;
+      if (favorites.length > 0) {
+        favBadge.classList.remove("hidden");
+        favBadge.innerText = favorites.length;
+      } else {
+        favBadge.classList.add("hidden");
+      }
+    }
+
+    function toggleFavorite(event, char) {
+      event.stopPropagation();
+      const index = favorites.indexOf(char);
+      if (index > -1) {
+        favorites.splice(index, 1);
+      } else {
+        favorites.unshift(char);
+      }
+
+      saveToStorage(STORAGE_KEYS.FAVORITES, favorites);
+      updateFavBadges();
+      renderFavorites();
+      filterAndRender();
+    }
+
+    function renderFavorites() {
+      favoritesListContainer.innerHTML = "";
+      if (favorites.length === 0) {
+        favoritesListContainer.appendChild(favEmptyMsg);
+        return;
+      }
+
+      favorites.forEach(fav => {
+        const item = document.createElement("div");
+        item.className = "group bg-white hover:bg-indigo-50/50 border border-indigo-50/40 px-3 py-2 rounded-xl flex items-center justify-between gap-1 text-sm font-bold text-slate-700 transition-all cursor-pointer active:scale-98 shrink-0";
+        
+        const found = CONTENT_DATABASE.find(d => d.char === fav);
+        const isEmoji = found?.type === "emoji";
+        const textClass = isEmoji ? "text-xl leading-none" : "truncate text-xs leading-tight";
+
+        item.innerHTML = `
+          <span class="${textClass} max-w-[240px] pl-1 font-bold text-slate-800">${fav}</span>
+          <button 
+            type="button"
+            class="del-fav-btn text-slate-300 hover:text-pink-500 p-1 rounded transition-colors flex items-center justify-center shrink-0"
+            title="お気に入り解除"
+          >
+            <svg class="w-4 h-4 fill-pink-500 text-pink-500" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+          </button>
+        `;
+
+        item.querySelector(".del-fav-btn").addEventListener("click", (e) => {
+          toggleFavorite(e, fav);
+        });
+
+        item.addEventListener("click", (e) => {
+          if (e.target.closest("button")) return;
+          copyToClipboard(fav);
+        });
+
+        favoritesListContainer.appendChild(item);
+      });
+    }
+
+    // ==========================================
+    // コピー履歴管理
+    // ==========================================
+    function addHistory(char) {
+      const index = copyHistory.indexOf(char);
+      if (index > -1) copyHistory.splice(index, 1);
+      copyHistory.unshift(char);
+      if (copyHistory.length > 15) copyHistory.pop();
+
+      saveToStorage(STORAGE_KEYS.HISTORY, copyHistory);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyListContainer.innerHTML = "";
+      if (copyHistory.length === 0) {
+        historyListContainer.appendChild(historyEmptyMsg);
+        return;
+      }
+
+      copyHistory.forEach(hist => {
+        const item = document.createElement("button");
+        item.type = "button";
+        
+        const isEmoji = CONTENT_DATABASE.find(d => d.char === hist)?.type === "emoji";
+        const paddingClass = isEmoji ? "px-3 py-1.5 text-2xl leading-none" : "px-3 py-1.5 text-xs leading-tight";
+
+        item.className = `bg-white hover:bg-indigo-50/50 hover:text-indigo-600 hover:border-indigo-100/50 border border-indigo-50 rounded-xl font-bold text-slate-700 transition-all active:scale-95 text-center truncate max-w-full min-h-[34px] ${paddingClass}`;
+        item.innerText = hist;
+        item.title = "タップして再コピー";
+        
+        item.addEventListener("click", () => copyToClipboard(hist));
+        historyListContainer.appendChild(item);
+      });
+    }
+
+    function clearHistory() {
+      copyHistory = [];
+      saveToStorage(STORAGE_KEYS.HISTORY, copyHistory);
+      renderHistory();
+    }
+
+    // ==========================================
+    // 新規顔文字・絵文字作成（Creator）ロジック
+    // ==========================================
+    const MAKER_PARTS = {
+      left: ["(", "[", "{", "ヾ(", "◤", "₍ᐢ", "ʕ", "꒰", "*(", "♪(", "٩(", "૮ "],
+      right: [")", "]", "}", ")ノ", "◢", "ᐢ₎", "ʔ", "꒱", ")*", ")♪", ")۶", " ა"],
+      eyeLeft: ["•", "^", ">", "T", "´", "ಠ", "￣", "ರ", "•́", "✧", "◕", "°", "👁️", "ʘ", "◉", "─", "♥", "☆", "˘"],
+      eyeRight: ["•", "^", "<", "T", "｀", "ಠ", "￣", "ರ", "•̀", "✧", "◕", "°", "👁️", "ʘ", "◉", "─", "♥", "☆", "˘"],
+      mouth: ["ω", " ▽ ", " . ", " ‸ ", " ︿ ", "Д", " o ", " ㅂ ", " 3 ", " ⊝ ", " 益 ", " ﹏ ", " ᗨ ", " ‿ ", " ³ ", " ∀ "],
+      hand: [
+        { label: "なし", valLeft: "", valRight: "" },
+        { label: "万歳", valLeft: "＼", valRight: "／" },
+        { label: "ハート", valLeft: "", valRight: "♡" },
+        { label: "キラキラ", valLeft: "✨", valRight: "✨" },
+        { label: "パンチ", valLeft: "o", valRight: "o" },
+        { label: "おいで", valLeft: "ヾ", valRight: "ﾉ" },
+        { label: "ピース", valLeft: "v", valRight: "v" },
+        { label: "おじぎ", valLeft: "m", valRight: "m" },
+        { label: "音符", valLeft: "♪", valRight: "♫" },
+        { label: "花びら", valLeft: "🌸", valRight: "🌸" }
+      ]
+    };
+
+    const COMBO_PALETTES = {
+      deco: ["✨", "💖", "💫", "🌸", "🔥", "💢", "💦", "💤", "🎵", "👑", "🎀", "⭐", "🌈", "🍀", "⚡", "💥", "♡", "★", "♪", "✧"],
+      emoji: ["😀", "🥺", "😭", "😂", "🥰", "😎", "🥳", "😱", "😡", "🤔", "😴", "🫠", "🥹", "🤩", "😇", "😈", "👻", "🤖", "👽", "💀"],
+      items: ["🐱", "🐶", "🐰", "🐻", "🐼", "🦊", "🐧", "🐸", "🦄", "🦋", "🍣", "🍰", "☕", "🍻", "🍙", "🍓", "🎮", "📱", "🚀", "🎁"]
+    };
+
+    function switchMakerMode(mode) {
+      makerMode = mode;
+      const btnParts = document.getElementById("maker-mode-parts");
+      const btnCombo = document.getElementById("maker-mode-combo");
+      const panelParts = document.getElementById("panel-maker-parts");
+      const panelCombo = document.getElementById("panel-maker-combo");
+
+      if (mode === "parts") {
+        btnParts.className = "flex-1 py-1.5 rounded-lg text-[11px] font-black bg-indigo-600 text-white leading-none transition-all shadow-2xs";
+        btnCombo.className = "flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-700 leading-none transition-all";
+        panelParts.classList.remove("hidden");
+        panelCombo.classList.add("hidden");
+      } else {
+        btnCombo.className = "flex-1 py-1.5 rounded-lg text-[11px] font-black bg-indigo-600 text-white leading-none transition-all shadow-2xs";
+        btnParts.className = "flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-700 leading-none transition-all";
+        panelCombo.classList.remove("hidden");
+        panelParts.classList.add("hidden");
+      }
+    }
+
+    function loadMakerParts() {
+      MAKER_PARTS.left.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p; opt.innerText = p;
+        selectLeft.appendChild(opt);
+      });
+      MAKER_PARTS.right.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p; opt.innerText = p;
+        selectRight.appendChild(opt);
+      });
+      MAKER_PARTS.eyeLeft.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p; opt.innerText = p;
+        selectEyeLeft.appendChild(opt);
+      });
+      MAKER_PARTS.eyeRight.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p; opt.innerText = p;
+        selectEyeRight.appendChild(opt);
+      });
+      MAKER_PARTS.mouth.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p; opt.innerText = p;
+        selectMouth.appendChild(opt);
+      });
+      MAKER_PARTS.hand.forEach((h, idx) => {
+        const opt = document.createElement("option");
+        opt.value = idx; opt.innerText = h.label;
+        selectHand.appendChild(opt);
+      });
+
+      selectLeft.value = "(";
+      selectRight.value = ")";
+      selectEyeLeft.value = "^";
+      selectEyeRight.value = "^";
+      selectMouth.value = "ω";
+      selectHand.value = "0";
+
+      updateMaker();
+    }
+
+    function renderComboPalettes() {
+      const renderGroup = (containerId, list) => {
+        const el = document.getElementById(containerId);
+        el.innerHTML = "";
+        list.forEach(symbol => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "w-8 h-8 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 rounded-lg text-base leading-none flex items-center justify-center transition-transform active:scale-90";
+          btn.innerText = symbol;
+          btn.addEventListener("click", () => appendSymbolToInput(symbol));
+          el.appendChild(btn);
+        });
+      };
+
+      renderGroup("palette-deco", COMBO_PALETTES.deco);
+      renderGroup("palette-emoji", COMBO_PALETTES.emoji);
+      renderGroup("palette-items", COMBO_PALETTES.items);
+    }
+
+    function appendSymbolToInput(symbol) {
+      const start = customCharInput.selectionStart || customCharInput.value.length;
+      const end = customCharInput.selectionEnd || customCharInput.value.length;
+      const val = customCharInput.value;
+      customCharInput.value = val.slice(0, start) + symbol + val.slice(end);
+      customCharInput.focus();
+      const newPos = start + symbol.length;
+      customCharInput.setSelectionRange(newPos, newPos);
+    }
+
+    function clearMakerInput() {
+      customCharInput.value = "";
+      customCharInput.focus();
+    }
+
+    function updateMaker() {
+      const left = selectLeft.value;
+      const right = selectRight.value;
+      const eyeL = selectEyeLeft.value;
+      const eyeR = selectEyeRight.value;
+      const mouth = selectMouth.value;
+      
+      const selectedHandObj = MAKER_PARTS.hand[parseInt(selectHand.value)];
+      const armL = selectedHandObj.valLeft;
+      const armR = selectedHandObj.valRight;
+
+      customCharInput.value = `${armL}${left}${eyeL}${mouth}${eyeR}${right}${armR}`;
+    }
+
+    function copyMakerKaomoji() {
+      const customKaomoji = customCharInput.value.trim();
+      if (!customKaomoji) {
+        showToast("エラー", "文字を入力してください");
+        return;
+      }
+      copyToClipboard(customKaomoji);
+    }
+
+    function randomizeMaker() {
+      if (makerMode === "parts") {
+        selectLeft.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.left.length);
+        selectRight.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.right.length);
+        selectEyeLeft.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.eyeLeft.length);
+        if (Math.random() > 0.3) {
+          selectEyeRight.selectedIndex = selectEyeLeft.selectedIndex;
+        } else {
+          selectEyeRight.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.eyeRight.length);
+        }
+        selectMouth.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.mouth.length);
+        selectHand.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.hand.length);
+        updateMaker();
+      } else {
+        const e = COMBO_PALETTES.emoji[Math.floor(Math.random() * COMBO_PALETTES.emoji.length)];
+        const d = COMBO_PALETTES.deco[Math.floor(Math.random() * COMBO_PALETTES.deco.length)];
+        const i = COMBO_PALETTES.items[Math.floor(Math.random() * COMBO_PALETTES.items.length)];
+        customCharInput.value = `${d}${e}${i}${d}`;
+      }
+    }
+
+    // 新規作成した顔文字・絵文字をデータベースに登録
+    function saveNewCreation() {
+      const char = customCharInput.value.trim();
+      if (!char) {
+        showToast("入力エラー", "登録する顔文字・絵文字を入力してください");
+        return;
+      }
+
+      const category = saveCategorySelect.value;
+      const rawTags = saveTagsInput.value.trim();
+      const parsedTags = rawTags 
+        ? rawTags.split(/[,、\s]+/).filter(Boolean) 
+        : [];
+      
+      // 検索しやすいように「自作」「オリジナル」タグを自動付与
+      const finalTags = Array.from(new Set(["自作", "オリジナル", ...parsedTags]));
+
+      // 絵文字のみで構成されているか簡易判定
+      const isPureEmoji = /^[\p{Emoji}\p{Emoji_Presentation}\p{Extended_Pictographic}\u200d\ufe0f]+$/u.test(char);
+
+      const newItem = {
+        type: isPureEmoji ? "emoji" : "kaomoji",
+        char: char,
+        category: category,
+        tags: finalTags,
+        isCustom: true,
+        createdAt: Date.now()
+      };
+
+      // 既に同じものがあれば上書き更新、なければ先頭に追加
+      const existingIdx = customItems.findIndex(item => item.char === char);
+      if (existingIdx > -1) {
+        customItems[existingIdx] = newItem;
+      } else {
+        customItems.unshift(newItem);
+      }
+
+      saveToStorage(STORAGE_KEYS.CUSTOM_ITEMS, customItems);
+
+      // お気に入りにも自動で追加してすぐ使えるようにする
+      if (!favorites.includes(char)) {
+        favorites.unshift(char);
+        saveToStorage(STORAGE_KEYS.FAVORITES, favorites);
+        updateFavBadges();
+        renderFavorites();
+      }
+
+      // データベース再構築＆UI更新
+      buildDatabase();
+      renderCustomCreatedList();
+      filterAndRender();
+
+      saveTagsInput.value = "";
+      showToast("マイ辞書に新規登録しました！", char);
+    }
+
+    // 自作リストの描画・削除
+    function renderCustomCreatedList() {
+      const container = document.getElementById("custom-created-list");
+      const countBadge = document.getElementById("custom-list-count");
+      countBadge.innerText = `${customItems.length}件`;
+
+      if (customItems.length === 0) {
+        container.innerHTML = `
+          <p class="text-[11px] text-slate-400 text-center py-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+            まだ自作データはありません。<br>上のフォームから新規作成して登録しよう！
+          </p>
+        `;
+        return;
+      }
+
+      container.innerHTML = "";
+      customItems.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "bg-slate-50 hover:bg-indigo-50/60 border border-slate-200/80 px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 transition-colors";
+        
+        const catLabel = CATEGORIES[item.category]?.label || "";
+        const tagsPreview = item.tags.filter(t => t !== "自作" && t !== "オリジナル").join(", ");
+
+        row.innerHTML = `
+          <div class="flex flex-col min-w-0 flex-1 cursor-pointer" onclick="copyToClipboard('${escapeHtmlAttr(item.char)}')">
+            <span class="text-xs font-extrabold text-slate-800 truncate leading-tight">${item.char}</span>
+            <span class="text-[9px] text-slate-400 font-bold truncate leading-tight mt-0.5">${catLabel} ${tagsPreview ? `・ #${tagsPreview}` : ''}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" class="edit-custom-btn text-[10px] font-bold text-indigo-600 bg-indigo-100/70 hover:bg-indigo-200 px-2 py-1 rounded-md leading-none transition-colors">編集</button>
+            <button type="button" class="del-custom-btn text-[10px] font-bold text-red-500 bg-red-50 hover:bg-red-100 px-2 py-1 rounded-md leading-none transition-colors">削除</button>
+          </div>
+        `;
+
+        row.querySelector(".edit-custom-btn").addEventListener("click", () => {
+          customCharInput.value = item.char;
+          saveCategorySelect.value = item.category;
+          saveTagsInput.value = tagsPreview;
+          customCharInput.focus();
+          showToast("編集エリアに読み込みました", item.char);
+        });
+
+        row.querySelector(".del-custom-btn").addEventListener("click", () => {
+          customItems.splice(idx, 1);
+          saveToStorage(STORAGE_KEYS.CUSTOM_ITEMS, customItems);
+          buildDatabase();
+          renderCustomCreatedList();
+          filterAndRender();
+          showToast("削除しました", item.char);
+        });
+
+        container.appendChild(row);
+      });
+    }
+
+    // 起動処理
+    window.onload = function () {
+      setupPWA();
+      init();
+      switchTab("search");
+    };
+  </script>
+</body>
+</html>
