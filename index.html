@@ -64,7 +64,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="text-base font-black text-indigo-950 leading-none">Kaomoji&Emoji Hub</h1>
-              <span class="text-[9px] font-extrabold text-indigo-600 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded leading-none">Ver.2026.12.07-R2</span>
+              <span class="text-[9px] font-extrabold text-indigo-600 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded leading-none">Ver.2026.12.07-R4</span>
             </div>
             <p class="text-[9px] text-slate-400 font-bold leading-tight mt-0.5" id="app-subtitle">読み込み中...</p>
           </div>
@@ -134,7 +134,7 @@
             <span class="text-[10px] font-bold text-indigo-500 bg-indigo-50 px-1.5 py-0.5 rounded leading-none" id="filtered-count">0件</span>
           </div>
 
-          <div id="kaomoji-grid" class="grid grid-cols-2 gap-2">
+          <div id="kaomoji-grid" class="grid grid-cols-4 gap-1">
             <!-- JSで動的に挿入 -->
           </div>
 
@@ -717,11 +717,13 @@
     let makerMode = "parts"; // 'parts' | 'combo'
 
     let currentFilteredList = [];
-    let renderLimit = 30;
+    let renderLimit = 60;
     let loadedCount = 0;
     let totalPurgedCount = 0;
 
+    // ==========================================
     // DOM要素
+    // ==========================================
     const kaomojiGrid = document.getElementById("kaomoji-grid");
     const emptyState = document.getElementById("empty-state");
     const categoryTabsContainer = document.getElementById("category-tabs");
@@ -738,7 +740,7 @@
     const historyEmptyMsg = document.getElementById("history-empty-msg");
     const lazyTrigger = document.getElementById("lazy-trigger");
 
-    // メーカーDOM
+    // メーカー用DOM
     const selectLeft = document.getElementById("part-left");
     const selectRight = document.getElementById("part-right");
     const selectEyeLeft = document.getElementById("part-eye-left");
@@ -746,37 +748,68 @@
     const selectMouth = document.getElementById("part-mouth");
     const selectHand = document.getElementById("part-hand");
     const customCharInput = document.getElementById("custom-char-input");
-    const saveCategorySelect = document.getElementById("save-category");
-    const saveTagsInput = document.getElementById("save-tags");
 
     // ==========================================
-    // LocalStorage 読み書き
+    // HTMLエスケープ用ヘルパー
     // ==========================================
-    function loadSavedData() {
+    function escapeHtmlAttr(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function escapeHtmlText(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    // ==========================================
+    // LocalStorage 保存＆読み込み
+    // ==========================================
+    function loadUserStorage() {
       try {
         const savedCustom = localStorage.getItem(STORAGE_KEYS.CUSTOM_ITEMS);
-        if (savedCustom) customItems = JSON.parse(savedCustom);
-
+        if (savedCustom) {
+          customItems = JSON.parse(savedCustom);
+        }
         const savedFavs = localStorage.getItem(STORAGE_KEYS.FAVORITES);
-        if (savedFavs) favorites = JSON.parse(savedFavs);
-
+        if (savedFavs) {
+          favorites = JSON.parse(savedFavs);
+        }
         const savedHist = localStorage.getItem(STORAGE_KEYS.HISTORY);
-        if (savedHist) copyHistory = JSON.parse(savedHist);
+        if (savedHist) {
+          copyHistory = JSON.parse(savedHist);
+        }
       } catch (e) {
-        console.warn("ストレージ読み込みエラー:", e);
+        console.warn("ストレージ読み込みスキップ:", e);
       }
     }
 
-    function saveToStorage(key, data) {
+    function saveCustomItemsStorage() {
       try {
-        localStorage.setItem(key, JSON.stringify(data));
-      } catch (e) {
-        console.warn("ストレージ保存エラー:", e);
-      }
+        localStorage.setItem(STORAGE_KEYS.CUSTOM_ITEMS, JSON.stringify(customItems));
+      } catch (e) {}
+    }
+
+    function saveFavoritesStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favorites));
+      } catch (e) {}
+    }
+
+    function saveHistoryStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(copyHistory));
+      } catch (e) {}
     }
 
     // ==========================================
-    // 豆腐（文字化け）検知フィルター
+    // 【高精度】豆腐（文字化け）検知フィルター
     // ==========================================
     function isEmojiSupported(emoji) {
       const canvas = document.createElement("canvas");
@@ -796,7 +829,9 @@
       ctx.fillText(emoji, 0, 0);
       const emojiData = ctx.getImageData(0, 0, 16, 16).data.toString();
 
-      if (unsupportedData === emojiData) return false;
+      if (unsupportedData === emojiData) {
+        return false;
+      }
 
       let isTransparent = true;
       const imgData = ctx.getImageData(0, 0, 16, 16).data;
@@ -806,24 +841,29 @@
           break;
         }
       }
-      return !isTransparent;
+      if (isTransparent) return false;
+
+      return true;
     }
 
     // ==========================================
-    // データベース構築（自作アイテムを先頭に配置）
+    // データベース構築（自作アイテムを先頭に統合）
     // ==========================================
     function buildDatabase() {
       CONTENT_DATABASE = [];
       const addedSet = new Set();
       totalPurgedCount = 0;
 
-      // 1. ユーザー自作アイテムを最優先で追加
+      // 1. ユーザーが新規作成したアイテムを最優先で追加
       customItems.forEach(item => {
-        CONTENT_DATABASE.push(item);
+        CONTENT_DATABASE.push({
+          ...item,
+          isCustom: true
+        });
         addedSet.add(item.char);
       });
 
-      // 2. プリセットデータベース
+      // 2. 基本データベースを追加
       PRIMARY_DATABASE.forEach(item => {
         if (addedSet.has(item.char)) return;
         if (item.type === "kaomoji" || isEmojiSupported(item.char)) {
@@ -834,7 +874,7 @@
         }
       });
 
-      // 3. Unicode絵文字レンジ
+      // 3. Unicode絵文字ブロックを自動展開
       EMOJI_RANGES.forEach(range => {
         if (range.start === 0x1F1E6 && range.end === 0x1F1FF) {
           const flagChars = ["JP", "US", "CN", "KR", "GB", "FR", "DE", "IT", "ES", "CA", "AU", "BR", "RU", "IN", "MX", "SG", "TH", "VN", "MY"];
@@ -862,6 +902,7 @@
 
         for (let cp = range.start; cp <= range.end; cp++) {
           if (cp >= 0xD800 && cp <= 0xDFFF) continue;
+          
           try {
             const char = String.fromCodePoint(cp);
             if (addedSet.has(char)) continue;
@@ -875,49 +916,79 @@
             let tags = ["絵文字", "emoji", `u-${cp.toString(16)}`];
 
             if (cp >= 0x1F600 && cp <= 0x1F64F) {
-              if (cp <= 0x1F60F) { category = "happy"; tags.push("笑顔", "スマイル", "うれしい"); }
-              else if (cp >= 0x1F610 && cp <= 0x1F61F) { category = "sad"; tags.push("悲しい", "真顔", "泣き", "しょぼん"); }
-              else if (cp >= 0x1F620 && cp <= 0x1F62F) { category = "angry"; tags.push("おこ", "不満", "いらいら", "怒る"); }
-              else if (cp >= 0x1F630 && cp <= 0x1F63F) { category = "surprised"; tags.push("驚き", "あせる", "ショック", "びっくり"); }
-              else { category = "happy"; }
+              if (cp <= 0x1F60F) {
+                category = "happy";
+                tags.push("笑顔", "スマイル", "うれしい");
+              } else if (cp >= 0x1F610 && cp <= 0x1F61F) {
+                category = "sad";
+                tags.push("悲しい", "真顔", "泣き", "しょぼん");
+              } else if (cp >= 0x1F620 && cp <= 0x1F62F) {
+                category = "angry";
+                tags.push("おこ", "不満", "いらいら", "怒る");
+              } else if (cp >= 0x1F630 && cp <= 0x1F63F) {
+                category = "surprised";
+                tags.push("驚き", "あせる", "ショック", "びっくり");
+              } else {
+                category = "happy";
+              }
             }
 
-            if (category === "food") tags.push("食べ物", "フード", "ご飯", "おやつ", "グルメ");
-            else if (category === "animal") tags.push("動物", "生き物", "自然", "ペット", "植物", "花");
-            else if (category === "greet") tags.push("人", "ジェスチャー", "手", "動作", "ポーズ");
-            else if (category === "love") tags.push("ハート", "恋愛", "好き", "きゅん");
-            else if (category === "object") tags.push("モノ", "道具", "雑貨", "記号", "ツール", "趣味");
+            if (category === "food") {
+              tags.push("食べ物", "フード", "ご飯", "おやつ", "グルメ");
+            } else if (category === "animal") {
+              tags.push("動物", "生き物", "自然", "ペット", "植物", "花");
+            } else if (category === "greet") {
+              tags.push("人", "ジェスチャー", "手", "動作", "ポーズ");
+            } else if (category === "love") {
+              tags.push("ハート", "恋愛", "好き", "きゅん");
+            } else if (category === "object") {
+              tags.push("モノ", "道具", "雑貨", "記号", "ツール", "趣味");
+            }
 
-            CONTENT_DATABASE.push({ type: "emoji", char: char, category: category, tags: tags });
+            CONTENT_DATABASE.push({
+              type: "emoji",
+              char: char,
+              category: category,
+              tags: tags
+            });
             addedSet.add(char);
           } catch(e) {}
         }
       });
 
-      updateHeaderStats();
+      updateHeaderCounts();
     }
 
-    function updateHeaderStats() {
-      document.getElementById("app-subtitle").innerText = `自作: ${customItems.length}件 / 未対応 ${totalPurgedCount}件非表示`;
+    function updateHeaderCounts() {
+      const subEl = document.getElementById("app-subtitle");
+      if (subEl) {
+        subEl.innerText = `収録:${CONTENT_DATABASE.length}件 (自作:${customItems.length}件)`;
+      }
       const liveDbCountLabel = document.getElementById("db-count");
-      if (liveDbCountLabel) liveDbCountLabel.innerText = CONTENT_DATABASE.length;
+      if (liveDbCountLabel) {
+        liveDbCountLabel.innerText = CONTENT_DATABASE.length;
+      }
     }
 
     // ==========================================
     // 初期化関数
     // ==========================================
     function init() {
-      loadSavedData();
+      setupPWA();
+      loadUserStorage();
       buildDatabase();
+      
       updateTypeFilterUI();
       renderCategoryTabs();
       loadMakerParts();
       renderComboPalettes();
       renderCustomCreatedList();
+      
       setupInfiniteScroll();
       updateFavBadges();
       renderFavorites();
       renderHistory();
+      
       filterAndRender();
 
       searchInput.addEventListener("input", (e) => {
@@ -930,7 +1001,9 @@
         filterAndRender();
       });
 
-      clearSearchBtn.addEventListener("click", resetSearch);
+      clearSearchBtn.addEventListener("click", () => {
+        resetSearch();
+      });
     }
 
     // ==========================================
@@ -938,10 +1011,12 @@
     // ==========================================
     function switchTab(tabName) {
       activeTab = tabName;
+      
       const screens = ["search", "maker", "favorites", "history"];
       screens.forEach(scr => {
         const scrEl = document.getElementById(`screen-${scr}`);
         const navEl = document.getElementById(`nav-${scr}`);
+        
         if (scr === tabName) {
           scrEl.classList.remove("hidden");
           scrEl.classList.add("animate-fade-in");
@@ -968,6 +1043,7 @@
       const types = ["all", "kaomoji", "emoji", "custom"];
       types.forEach(t => {
         const btn = document.getElementById(`type-${t}`);
+        if (!btn) return;
         if (t === activeType) {
           btn.className = "flex-1 text-center py-1 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-2xs leading-none transition-all";
         } else {
@@ -1006,10 +1082,12 @@
     // ==========================================
     function filterAndRender() {
       currentFilteredList = CONTENT_DATABASE.filter(item => {
-        let matchType = false;
-        if (activeType === "all") matchType = true;
-        else if (activeType === "custom") matchType = Boolean(item.isCustom);
-        else matchType = (item.type === activeType);
+        let matchType = true;
+        if (activeType === "custom") {
+          matchType = Boolean(item.isCustom);
+        } else if (activeType !== "all") {
+          matchType = (item.type === activeType);
+        }
 
         const matchCategory = (activeCategory === "all" || item.category === activeCategory);
         
@@ -1019,14 +1097,15 @@
           const inChar = item.char && item.char.toLowerCase().includes(lowerQuery);
           const inTags = item.tags && item.tags.some(tag => tag && typeof tag === 'string' && tag.toLowerCase().includes(lowerQuery));
           const inCategoryText = item.category && item.category.toLowerCase().includes(lowerQuery);
-          matchQuery = inChar || inTags || inCategoryText;
+          const inCustomKeyword = item.isCustom && ("自作".includes(lowerQuery) || "オリジナル".includes(lowerQuery) || "custom".includes(lowerQuery));
+          matchQuery = inChar || inTags || inCategoryText || inCustomKeyword;
         }
 
         return matchType && matchCategory && matchQuery;
       });
 
-      const typeMap = { all: "すべて", kaomoji: "顔文字", emoji: "絵文字", custom: "自作アイテム" };
-      const typeLabel = typeMap[activeType] || "すべて";
+      const typeLabelMap = { all: "すべて", kaomoji: "顔文字", emoji: "絵文字", custom: "自作" };
+      const typeLabel = typeLabelMap[activeType] || "すべて";
       const activeLabel = (CATEGORIES[activeCategory] || CATEGORIES.all).label;
       
       if (searchQuery) {
@@ -1053,10 +1132,6 @@
       }
     }
 
-    function escapeHtmlAttr(str) {
-      return str.replace(/&/g, "&amp;").replace(/'/g, "&#39;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    }
-
     function loadMoreItems() {
       const nextBatch = currentFilteredList.slice(loadedCount, loadedCount + renderLimit);
       
@@ -1065,19 +1140,30 @@
         const card = document.createElement("div");
         
         const isEmoji = item.type === "emoji";
+        // 4列表示ではみ出さないよう文字数に応じてフォントサイズを自動調整
+        const charLen = item.char.length;
+        let kaomojiSizeClass = "text-[10px]";
+        if (charLen >= 13) {
+          kaomojiSizeClass = "text-[7px] tracking-tighter";
+        } else if (charLen >= 10) {
+          kaomojiSizeClass = "text-[8px] tracking-tighter";
+        } else if (charLen >= 7) {
+          kaomojiSizeClass = "text-[9px] tracking-tight";
+        }
+
         const textClass = isEmoji 
-          ? "text-2xl py-2.5 group-hover:scale-110 duration-200 transition-transform leading-none" 
-          : "text-xs font-bold py-3 tracking-wide group-hover:text-indigo-900 group-hover:scale-105 duration-200 transition-transform truncate max-w-full text-center px-1 leading-tight";
+          ? "text-xl py-1.5 group-hover:scale-110 duration-200 transition-transform leading-none" 
+          : `${kaomojiSizeClass} font-bold py-2 group-hover:text-indigo-900 group-hover:scale-105 duration-200 transition-transform truncate w-full text-center px-0.5 leading-tight`;
 
         const borderClass = item.isCustom 
           ? "border-emerald-200 bg-emerald-50/20" 
           : "border-indigo-100/40 bg-white";
 
-        card.className = `${borderClass} p-2 rounded-2xl border hover:border-indigo-200/80 hover:shadow-xs transition-all group flex flex-col justify-between items-center gap-0.5 relative overflow-hidden active:scale-95 cursor-pointer min-h-[76px]`;
+        card.className = `${borderClass} p-1 rounded-xl border hover:border-indigo-200/80 hover:shadow-xs transition-all group flex flex-col justify-between items-center gap-0.5 relative overflow-hidden active:scale-95 cursor-pointer min-h-[60px]`;
         
         const badgeHtml = item.isCustom 
-          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 leading-none">✨自作</span>`
-          : `<span class="px-1 py-0.5 rounded leading-none ${isEmoji ? 'bg-amber-50 text-amber-600' : 'bg-indigo-50 text-indigo-600'}">${isEmoji ? 'Emoji' : 'Kaomoji'}</span>`;
+          ? `<span class="px-1 py-0.2 rounded bg-emerald-100 text-emerald-700 leading-none">✨自作</span>`
+          : `<span class="px-1 py-0.2 rounded leading-none ${isEmoji ? 'bg-amber-50 text-amber-600' : 'bg-indigo-50 text-indigo-600'}">${isEmoji ? 'Emoji' : 'Kaomoji'}</span>`;
 
         const safeCharAttr = escapeHtmlAttr(item.char);
 
@@ -1086,30 +1172,32 @@
           <button 
             type="button" 
             data-char="${safeCharAttr}"
-            class="fav-btn absolute top-1 right-1 text-slate-300 hover:text-pink-500 hover:scale-110 active:scale-90 transition-all p-1 z-10"
+            class="fav-btn absolute top-0.5 right-0.5 text-slate-300 hover:text-pink-500 hover:scale-110 active:scale-90 transition-all p-0.5 z-10"
             title="お気に入り"
           >
-            <svg class="w-3.5 h-3.5 ${isFav ? 'fill-pink-500 text-pink-500' : 'fill-none text-slate-300'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <svg class="w-2.5 h-2.5 ${isFav ? 'fill-pink-500 text-pink-500' : 'fill-none text-slate-300'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
             </svg>
           </button>
 
           <!-- コンテンツ -->
-          <div class="${textClass} text-slate-800 select-none">
-            ${item.char}
+          <div class="${textClass} text-slate-800 select-none mt-1.5">
+            ${escapeHtmlText(item.char)}
           </div>
 
           <!-- ミニバッジ -->
-          <div class="flex gap-1 w-full justify-center text-[8px] font-bold text-slate-400">
+          <div class="flex gap-0.5 w-full justify-center text-[7px] font-bold text-slate-400">
             ${badgeHtml}
           </div>
         `;
 
+        // ハートボタンのクリック
         const favBtn = card.querySelector(".fav-btn");
         favBtn.addEventListener("click", (e) => {
           toggleFavorite(e, item.char);
         });
 
+        // カードクリックでコピー
         card.addEventListener("click", (e) => {
           if (e.target.closest("button")) return;
           copyToClipboard(item.char);
@@ -1157,6 +1245,7 @@
     // コピー & トースト
     // ==========================================
     function copyToClipboard(text) {
+      if (!text) return;
       const textArea = document.createElement("textarea");
       textArea.value = text;
       textArea.style.top = "0";
@@ -1180,17 +1269,20 @@
       }
     }
 
-    let toastTimeout = null;
+    let toastTimer = null;
     function showToast(title, text) {
       const toast = document.getElementById("toast");
-      document.getElementById("toast-title").innerText = title;
-      document.getElementById("toast-text").innerText = text;
+      const toastTitle = document.getElementById("toast-title");
+      const toastText = document.getElementById("toast-text");
+      
+      toastTitle.innerText = title;
+      toastText.innerText = text;
 
       toast.classList.remove("translate-y-16", "opacity-0");
       toast.classList.add("translate-y-0", "opacity-100");
 
-      if (toastTimeout) clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
         toast.classList.remove("translate-y-0", "opacity-100");
         toast.classList.add("translate-y-16", "opacity-0");
       }, 2000);
@@ -1200,17 +1292,20 @@
     // お気に入り管理
     // ==========================================
     function updateFavBadges() {
-      if (favAsideCountLabel) favAsideCountLabel.innerText = `${favorites.length}件`;
+      if (favAsideCountLabel) {
+        favAsideCountLabel.innerText = `${favorites.length}件`;
+      }
       if (favorites.length > 0) {
         favBadge.classList.remove("hidden");
-        favBadge.innerText = favorites.length;
+        favBadge.innerText = favorites.length > 99 ? "99+" : favorites.length;
       } else {
         favBadge.classList.add("hidden");
       }
     }
 
     function toggleFavorite(event, char) {
-      event.stopPropagation();
+      if (event) event.stopPropagation();
+      
       const index = favorites.indexOf(char);
       if (index > -1) {
         favorites.splice(index, 1);
@@ -1218,7 +1313,7 @@
         favorites.unshift(char);
       }
 
-      saveToStorage(STORAGE_KEYS.FAVORITES, favorites);
+      saveFavoritesStorage();
       updateFavBadges();
       renderFavorites();
       filterAndRender();
@@ -1233,18 +1328,18 @@
 
       favorites.forEach(fav => {
         const item = document.createElement("div");
-        item.className = "group bg-white hover:bg-indigo-50/50 border border-indigo-50/40 px-3 py-2 rounded-xl flex items-center justify-between gap-1 text-sm font-bold text-slate-700 transition-all cursor-pointer active:scale-98 shrink-0";
+        item.className = "group bg-white hover:bg-indigo-50/50 border border-indigo-50/60 px-3.5 py-2 rounded-xl flex items-center justify-between gap-1 text-sm font-bold text-slate-700 transition-all cursor-pointer active:scale-98 shrink-0";
         
         const found = CONTENT_DATABASE.find(d => d.char === fav);
-        const isEmoji = found?.type === "emoji";
-        const textClass = isEmoji ? "text-xl leading-none" : "truncate text-xs leading-tight";
+        const isEmoji = found?.type === "emoji" && Array.from(fav).length <= 2;
+        const textClass = isEmoji ? "text-2xl leading-none" : "truncate text-xs leading-tight";
 
         item.innerHTML = `
-          <span class="${textClass} max-w-[240px] pl-1 font-bold text-slate-800">${fav}</span>
+          <span class="${textClass} max-w-[240px] pl-1 font-bold text-slate-800">${escapeHtmlText(fav)}</span>
           <button 
             type="button"
-            class="del-fav-btn text-slate-300 hover:text-pink-500 p-1 rounded transition-colors flex items-center justify-center shrink-0"
-            title="お気に入り解除"
+            class="remove-fav-btn text-slate-300 hover:text-pink-500 p-1 rounded transition-colors flex items-center justify-center shrink-0"
+            title="削除"
           >
             <svg class="w-4 h-4 fill-pink-500 text-pink-500" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -1252,7 +1347,7 @@
           </button>
         `;
 
-        item.querySelector(".del-fav-btn").addEventListener("click", (e) => {
+        item.querySelector(".remove-fav-btn").addEventListener("click", (e) => {
           toggleFavorite(e, fav);
         });
 
@@ -1270,11 +1365,17 @@
     // ==========================================
     function addHistory(char) {
       const index = copyHistory.indexOf(char);
-      if (index > -1) copyHistory.splice(index, 1);
+      if (index > -1) {
+        copyHistory.splice(index, 1);
+      }
+      
       copyHistory.unshift(char);
-      if (copyHistory.length > 15) copyHistory.pop();
 
-      saveToStorage(STORAGE_KEYS.HISTORY, copyHistory);
+      if (copyHistory.length > 15) {
+        copyHistory.pop();
+      }
+
+      saveHistoryStorage();
       renderHistory();
     }
 
@@ -1289,33 +1390,37 @@
         const item = document.createElement("button");
         item.type = "button";
         
-        const isEmoji = CONTENT_DATABASE.find(d => d.char === hist)?.type === "emoji";
+        const found = CONTENT_DATABASE.find(d => d.char === hist);
+        const isEmoji = found?.type === "emoji" && Array.from(hist).length <= 2;
         const paddingClass = isEmoji ? "px-3 py-1.5 text-2xl leading-none" : "px-3 py-1.5 text-xs leading-tight";
 
-        item.className = `bg-white hover:bg-indigo-50/50 hover:text-indigo-600 hover:border-indigo-100/50 border border-indigo-50 rounded-xl font-bold text-slate-700 transition-all active:scale-95 text-center truncate max-w-full min-h-[34px] ${paddingClass}`;
+        item.className = `bg-white hover:bg-indigo-50/50 hover:text-indigo-600 hover:border-indigo-100/50 border border-indigo-50 rounded-xl font-bold text-slate-700 transition-all active:scale-95 text-center truncate max-w-full min-h-[38px] ${paddingClass}`;
         item.innerText = hist;
         item.title = "タップして再コピー";
         
-        item.addEventListener("click", () => copyToClipboard(hist));
+        item.addEventListener("click", () => {
+          copyToClipboard(hist);
+        });
+
         historyListContainer.appendChild(item);
       });
     }
 
     function clearHistory() {
       copyHistory = [];
-      saveToStorage(STORAGE_KEYS.HISTORY, copyHistory);
+      saveHistoryStorage();
       renderHistory();
     }
 
     // ==========================================
-    // 新規顔文字・絵文字作成（Creator）ロジック
+    // 新規顔文字・絵文字作成＆カスタムメーカーロジック
     // ==========================================
     const MAKER_PARTS = {
       left: ["(", "[", "{", "ヾ(", "◤", "₍ᐢ", "ʕ", "꒰", "*(", "♪(", "٩(", "૮ "],
       right: [")", "]", "}", ")ノ", "◢", "ᐢ₎", "ʔ", "꒱", ")*", ")♪", ")۶", " ა"],
-      eyeLeft: ["•", "^", ">", "T", "´", "ಠ", "￣", "ರ", "•́", "✧", "◕", "°", "👁️", "ʘ", "◉", "─", "♥", "☆", "˘"],
-      eyeRight: ["•", "^", "<", "T", "｀", "ಠ", "￣", "ರ", "•̀", "✧", "◕", "°", "👁️", "ʘ", "◉", "─", "♥", "☆", "˘"],
-      mouth: ["ω", " ▽ ", " . ", " ‸ ", " ︿ ", "Д", " o ", " ㅂ ", " 3 ", " ⊝ ", " 益 ", " ﹏ ", " ᗨ ", " ‿ ", " ³ ", " ∀ "],
+      eyeLeft: ["•", "^", ">", "T", "´", "ಠ", "￣", "ರ", "•́", "✧", "◕", "°", "👁️", "ʘ", "◉", "─", "＞", "ㅠ", "♡", "★"],
+      eyeRight: ["•", "^", "<", "T", "｀", "ಠ", "￣", "ರ", "•̀", "✧", "◕", "°", "👁️", "ʘ", "◉", "─", "＜", "ㅠ", "♡", "★"],
+      mouth: ["ω", " ▽ ", " . ", " ‸ ", " ︿ ", "Д", " o ", " ㅂ ", " 3 ", " ⊝ ", " 益 ", " ﹏ ", " ᗨ ", " ‿ ", " ∀ ", " ヮ "],
       hand: [
         { label: "なし", valLeft: "", valRight: "" },
         { label: "万歳", valLeft: "＼", valRight: "／" },
@@ -1326,14 +1431,14 @@
         { label: "ピース", valLeft: "v", valRight: "v" },
         { label: "おじぎ", valLeft: "m", valRight: "m" },
         { label: "音符", valLeft: "♪", valRight: "♫" },
-        { label: "花びら", valLeft: "🌸", valRight: "🌸" }
+        { label: "炎", valLeft: "🔥", valRight: "🔥" }
       ]
     };
 
-    const COMBO_PALETTES = {
-      deco: ["✨", "💖", "💫", "🌸", "🔥", "💢", "💦", "💤", "🎵", "👑", "🎀", "⭐", "🌈", "🍀", "⚡", "💥", "♡", "★", "♪", "✧"],
-      emoji: ["😀", "🥺", "😭", "😂", "🥰", "😎", "🥳", "😱", "😡", "🤔", "😴", "🫠", "🥹", "🤩", "😇", "😈", "👻", "🤖", "👽", "💀"],
-      items: ["🐱", "🐶", "🐰", "🐻", "🐼", "🦊", "🐧", "🐸", "🦄", "🦋", "🍣", "🍰", "☕", "🍻", "🍙", "🍓", "🎮", "📱", "🚀", "🎁"]
+    const COMBO_PALETTE = {
+      deco: ["✨", "💖", "💕", "💫", "🌟", "💢", "💦", "💤", "🎵", "🎶", "🌸", "🍀", "🔥", "👑", "🎀", "💎", "🌈", "⚡", "💥", "🫧", "♡", "★", "☆", "♪", "✧", "✦", "！", "？"],
+      emoji: ["😀", "😂", "🥹", "🥰", "😍", "🤩", "😘", "😋", "😜", "🤪", "😎", "🥳", "🥺", "😭", "😤", "😡", "🤯", "😱", "🫠", "🫡", "🤭", "🤔", "😴", "🤤", "😇", "😈", "👻", "👽"],
+      items: ["🐱", "🐶", "🐰", "🐻", "🐼", "🦊", "🐧", "🐥", "🦄", "🦋", "🍓", "🍑", "🍒", "🍰", "🍣", "🍙", "☕", "🍺", "🎉", "🎁", "💌", "📱", "💻", "🎮", "🚀", "🌙", "☀️", "⛄"]
     };
 
     function switchMakerMode(mode) {
@@ -1344,12 +1449,12 @@
       const panelCombo = document.getElementById("panel-maker-combo");
 
       if (mode === "parts") {
-        btnParts.className = "flex-1 py-1.5 rounded-lg text-[11px] font-black bg-indigo-600 text-white leading-none transition-all shadow-2xs";
+        btnParts.className = "flex-1 py-1.5 rounded-lg text-[11px] font-black bg-indigo-600 text-white leading-none transition-all";
         btnCombo.className = "flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-700 leading-none transition-all";
         panelParts.classList.remove("hidden");
         panelCombo.classList.add("hidden");
       } else {
-        btnCombo.className = "flex-1 py-1.5 rounded-lg text-[11px] font-black bg-indigo-600 text-white leading-none transition-all shadow-2xs";
+        btnCombo.className = "flex-1 py-1.5 rounded-lg text-[11px] font-black bg-indigo-600 text-white leading-none transition-all";
         btnParts.className = "flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-700 leading-none transition-all";
         panelCombo.classList.remove("hidden");
         panelParts.classList.add("hidden");
@@ -1399,32 +1504,39 @@
     }
 
     function renderComboPalettes() {
-      const renderGroup = (containerId, list) => {
-        const el = document.getElementById(containerId);
-        el.innerHTML = "";
-        list.forEach(symbol => {
+      const renderGroup = (containerId, items) => {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = "";
+        items.forEach(symbol => {
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "w-8 h-8 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 rounded-lg text-base leading-none flex items-center justify-center transition-transform active:scale-90";
+          btn.className = "w-7 h-7 bg-slate-50 hover:bg-indigo-50 border border-slate-200/80 hover:border-indigo-300 rounded-lg text-sm flex items-center justify-center transition-all active:scale-90";
           btn.innerText = symbol;
-          btn.addEventListener("click", () => appendSymbolToInput(symbol));
-          el.appendChild(btn);
+          btn.addEventListener("click", () => {
+            appendSymbolToMaker(symbol);
+          });
+          container.appendChild(btn);
         });
       };
 
-      renderGroup("palette-deco", COMBO_PALETTES.deco);
-      renderGroup("palette-emoji", COMBO_PALETTES.emoji);
-      renderGroup("palette-items", COMBO_PALETTES.items);
+      renderGroup("palette-deco", COMBO_PALETTE.deco);
+      renderGroup("palette-emoji", COMBO_PALETTE.emoji);
+      renderGroup("palette-items", COMBO_PALETTE.items);
     }
 
-    function appendSymbolToInput(symbol) {
-      const start = customCharInput.selectionStart || customCharInput.value.length;
-      const end = customCharInput.selectionEnd || customCharInput.value.length;
-      const val = customCharInput.value;
-      customCharInput.value = val.slice(0, start) + symbol + val.slice(end);
+    function appendSymbolToMaker(symbol) {
+      const currentVal = customCharInput.value;
+      const start = customCharInput.selectionStart;
+      const end = customCharInput.selectionEnd;
+
+      if (typeof start === "number" && typeof end === "number" && document.activeElement === customCharInput) {
+        customCharInput.value = currentVal.slice(0, start) + symbol + currentVal.slice(end);
+        customCharInput.selectionStart = customCharInput.selectionEnd = start + symbol.length;
+      } else {
+        customCharInput.value = currentVal + symbol;
+      }
       customCharInput.focus();
-      const newPos = start + symbol.length;
-      customCharInput.setSelectionRange(newPos, newPos);
     }
 
     function clearMakerInput() {
@@ -1443,153 +1555,166 @@
       const armL = selectedHandObj.valLeft;
       const armR = selectedHandObj.valRight;
 
-      customCharInput.value = `${armL}${left}${eyeL}${mouth}${eyeR}${right}${armR}`;
+      const kaomoji = `${armL}${left}${eyeL}${mouth}${eyeR}${right}${armR}`;
+      customCharInput.value = kaomoji;
     }
 
     function copyMakerKaomoji() {
       const customKaomoji = customCharInput.value.trim();
       if (!customKaomoji) {
-        showToast("エラー", "文字を入力してください");
+        showToast("入力が空です", "顔文字や絵文字を入力してください");
         return;
       }
       copyToClipboard(customKaomoji);
     }
 
     function randomizeMaker() {
-      if (makerMode === "parts") {
-        selectLeft.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.left.length);
-        selectRight.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.right.length);
-        selectEyeLeft.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.eyeLeft.length);
-        if (Math.random() > 0.3) {
-          selectEyeRight.selectedIndex = selectEyeLeft.selectedIndex;
-        } else {
-          selectEyeRight.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.eyeRight.length);
-        }
-        selectMouth.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.mouth.length);
-        selectHand.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.hand.length);
-        updateMaker();
-      } else {
-        const e = COMBO_PALETTES.emoji[Math.floor(Math.random() * COMBO_PALETTES.emoji.length)];
-        const d = COMBO_PALETTES.deco[Math.floor(Math.random() * COMBO_PALETTES.deco.length)];
-        const i = COMBO_PALETTES.items[Math.floor(Math.random() * COMBO_PALETTES.items.length)];
-        customCharInput.value = `${d}${e}${i}${d}`;
+      if (makerMode === "combo") {
+        const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const d1 = pick(COMBO_PALETTE.deco);
+        const e1 = pick(COMBO_PALETTE.emoji);
+        const i1 = pick(COMBO_PALETTE.items);
+        const patterns = [
+          `${d1}${e1}${d1}`,
+          `${e1}${i1}${d1}`,
+          `${d1}${e1}${i1}`,
+          `${i1}${d1}${e1}`
+        ];
+        customCharInput.value = pick(patterns);
+        return;
       }
+
+      selectLeft.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.left.length);
+      selectRight.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.right.length);
+      selectEyeLeft.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.eyeLeft.length);
+      if (Math.random() > 0.3) {
+        selectEyeRight.selectedIndex = selectEyeLeft.selectedIndex;
+      } else {
+        selectEyeRight.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.eyeRight.length);
+      }
+      selectMouth.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.mouth.length);
+      selectHand.selectedIndex = Math.floor(Math.random() * MAKER_PARTS.hand.length);
+
+      updateMaker();
     }
 
-    // 新規作成した顔文字・絵文字をデータベースに登録
+    // ==========================================
+    // 新規顔文字・絵文字のデータベース登録＆削除
+    // ==========================================
+    function detectItemType(str) {
+      const hasAsciiOrKana = /[a-zA-Z0-9\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF\(\)\[\]\{\}ω▽Д益^<>]/.test(str);
+      return hasAsciiOrKana ? "kaomoji" : "emoji";
+    }
+
     function saveNewCreation() {
-      const char = customCharInput.value.trim();
-      if (!char) {
+      const charVal = customCharInput.value.trim();
+      if (!charVal) {
         showToast("入力エラー", "登録する顔文字・絵文字を入力してください");
         return;
       }
 
-      const category = saveCategorySelect.value;
-      const rawTags = saveTagsInput.value.trim();
-      const parsedTags = rawTags 
-        ? rawTags.split(/[,、\s]+/).filter(Boolean) 
-        : [];
+      const categoryVal = document.getElementById("save-category").value || "happy";
+      const rawTags = document.getElementById("save-tags").value.trim();
+      const parsedTags = rawTags
+        ? rawTags.split(/[,、\s]+/).map(t => t.trim()).filter(Boolean)
+        : ["自作", "オリジナル"];
       
-      // 検索しやすいように「自作」「オリジナル」タグを自動付与
-      const finalTags = Array.from(new Set(["自作", "オリジナル", ...parsedTags]));
+      if (!parsedTags.includes("自作")) parsedTags.push("自作");
 
-      // 絵文字のみで構成されているか簡易判定
-      const isPureEmoji = /^[\p{Emoji}\p{Emoji_Presentation}\p{Extended_Pictographic}\u200d\ufe0f]+$/u.test(char);
+      const detectedType = detectItemType(charVal);
 
-      const newItem = {
-        type: isPureEmoji ? "emoji" : "kaomoji",
-        char: char,
-        category: category,
-        tags: finalTags,
+      const existingIdx = customItems.findIndex(item => item.char === charVal);
+      const newEntry = {
+        type: detectedType,
+        char: charVal,
+        category: categoryVal,
+        tags: parsedTags,
         isCustom: true,
         createdAt: Date.now()
       };
 
-      // 既に同じものがあれば上書き更新、なければ先頭に追加
-      const existingIdx = customItems.findIndex(item => item.char === char);
       if (existingIdx > -1) {
-        customItems[existingIdx] = newItem;
+        customItems[existingIdx] = newEntry;
       } else {
-        customItems.unshift(newItem);
+        customItems.unshift(newEntry);
       }
 
-      saveToStorage(STORAGE_KEYS.CUSTOM_ITEMS, customItems);
-
-      // お気に入りにも自動で追加してすぐ使えるようにする
-      if (!favorites.includes(char)) {
-        favorites.unshift(char);
-        saveToStorage(STORAGE_KEYS.FAVORITES, favorites);
+      if (!favorites.includes(charVal)) {
+        favorites.unshift(charVal);
+        saveFavoritesStorage();
         updateFavBadges();
         renderFavorites();
       }
 
-      // データベース再構築＆UI更新
+      saveCustomItemsStorage();
       buildDatabase();
       renderCustomCreatedList();
       filterAndRender();
 
-      saveTagsInput.value = "";
-      showToast("マイ辞書に新規登録しました！", char);
+      document.getElementById("save-tags").value = "";
+      showToast("新規登録＆お気に入り追加完了！", charVal);
     }
 
-    // 自作リストの描画・削除
+    function deleteCustomCreation(charVal) {
+      customItems = customItems.filter(item => item.char !== charVal);
+      saveCustomItemsStorage();
+      buildDatabase();
+      renderCustomCreatedList();
+      filterAndRender();
+      showToast("自作リストから削除しました", charVal);
+    }
+
     function renderCustomCreatedList() {
       const container = document.getElementById("custom-created-list");
       const countBadge = document.getElementById("custom-list-count");
-      countBadge.innerText = `${customItems.length}件`;
+      if (!container) return;
 
+      if (countBadge) {
+        countBadge.innerText = `${customItems.length}件`;
+      }
+
+      container.innerHTML = "";
       if (customItems.length === 0) {
         container.innerHTML = `
-          <p class="text-[11px] text-slate-400 text-center py-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+          <p class="text-[11px] text-slate-400 text-center py-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 leading-snug">
             まだ自作データはありません。<br>上のフォームから新規作成して登録しよう！
           </p>
         `;
         return;
       }
 
-      container.innerHTML = "";
-      customItems.forEach((item, idx) => {
+      customItems.forEach(item => {
         const row = document.createElement("div");
-        row.className = "bg-slate-50 hover:bg-indigo-50/60 border border-slate-200/80 px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 transition-colors";
+        row.className = "bg-slate-50 hover:bg-indigo-50/60 border border-slate-200/70 px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 transition-colors";
         
-        const catLabel = CATEGORIES[item.category]?.label || "";
-        const tagsPreview = item.tags.filter(t => t !== "自作" && t !== "オリジナル").join(", ");
+        const catLabel = (CATEGORIES[item.category] || CATEGORIES.happy).label;
+        const tagsPreview = (item.tags || []).filter(t => t !== "自作").slice(0, 2).join(", ");
 
         row.innerHTML = `
-          <div class="flex flex-col min-w-0 flex-1 cursor-pointer" onclick="copyToClipboard('${escapeHtmlAttr(item.char)}')">
-            <span class="text-xs font-extrabold text-slate-800 truncate leading-tight">${item.char}</span>
-            <span class="text-[9px] text-slate-400 font-bold truncate leading-tight mt-0.5">${catLabel} ${tagsPreview ? `・ #${tagsPreview}` : ''}</span>
+          <div class="min-w-0 flex-1 cursor-pointer" title="タップしてコピー">
+            <div class="text-sm font-bold text-slate-800 truncate leading-tight">${escapeHtmlText(item.char)}</div>
+            <div class="text-[9px] text-slate-400 font-bold truncate leading-tight mt-0.5">${catLabel}${tagsPreview ? ` ・ #${escapeHtmlText(tagsPreview)}` : ""}</div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" class="edit-custom-btn text-[10px] font-bold text-indigo-600 bg-indigo-100/70 hover:bg-indigo-200 px-2 py-1 rounded-md leading-none transition-colors">編集</button>
-            <button type="button" class="del-custom-btn text-[10px] font-bold text-red-500 bg-red-50 hover:bg-red-100 px-2 py-1 rounded-md leading-none transition-colors">削除</button>
+            <button type="button" class="copy-custom-btn text-[10px] font-bold text-indigo-600 bg-white hover:bg-indigo-100 border border-indigo-100 px-2 py-1 rounded-lg leading-none transition-colors">
+              コピー
+            </button>
+            <button type="button" class="del-custom-btn text-[10px] font-bold text-red-500 bg-white hover:bg-red-50 border border-red-100 px-2 py-1 rounded-lg leading-none transition-colors" title="削除">
+              削除
+            </button>
           </div>
         `;
 
-        row.querySelector(".edit-custom-btn").addEventListener("click", () => {
-          customCharInput.value = item.char;
-          saveCategorySelect.value = item.category;
-          saveTagsInput.value = tagsPreview;
-          customCharInput.focus();
-          showToast("編集エリアに読み込みました", item.char);
-        });
-
-        row.querySelector(".del-custom-btn").addEventListener("click", () => {
-          customItems.splice(idx, 1);
-          saveToStorage(STORAGE_KEYS.CUSTOM_ITEMS, customItems);
-          buildDatabase();
-          renderCustomCreatedList();
-          filterAndRender();
-          showToast("削除しました", item.char);
-        });
+        row.querySelector(".min-w-0").addEventListener("click", () => copyToClipboard(item.char));
+        row.querySelector(".copy-custom-btn").addEventListener("click", () => copyToClipboard(item.char));
+        row.querySelector(".del-custom-btn").addEventListener("click", () => deleteCustomCreation(item.char));
 
         container.appendChild(row);
       });
     }
 
-    // 起動処理
+    // ウィンドウロード時にアプリ起動
     window.onload = function () {
-      setupPWA();
       init();
       switchTab("search");
     };
